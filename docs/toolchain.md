@@ -191,7 +191,7 @@ pinned by its fingerprint (§1.4).
   compiler's programs (`cc1plus`, `lto1`, ...) link libstdc++ statically, and
   `libcc1` the system's through the native compiler (§1.5), so nothing in the
   prefix has a run path out of it. It takes about a quarter of an hour with 12
-  cores (13 minutes on the development machine), with 9 GB of disk at its peak;
+  cores (12 minutes on the development machine), with 7 GB of disk at its peak;
   the compiler takes 0.5 GB, and the tarballs of GCC, binutils and mingw-w64
   0.15 GB more.
 - **The check**, at the end of the installation and on demand with
@@ -317,7 +317,7 @@ with their source trees.
   OpenSSL, libxcb and xcb-util (`xcb-util`, `-wm`, `-image`, `-keysyms`,
   `-renderutil`, `-cursor`), libxkbcommon and libxkbcommon-x11, fontconfig,
   freetype, Mesa (GL and EGL), X11 and zlib. It takes about half an hour with 12
-  cores (28 minutes on the development machine), and close to 40 GB of free disk
+  cores (26 minutes on the development machine), and close to 40 GB of free disk
   at its peak for the build trees, removed after each module; the kit takes
   1.1 GB, and its tarballs and sources 0.8 GB.
 
@@ -370,7 +370,7 @@ is checked against the SHA-256 that ftp.postgresql.org publishes.
 - **No shared libpq.** It is removed after installing, so that `FindPostgreSQL`
   can only find `libpq.a`.
 - **Requirements:** make, bzip2 and the development packages of OpenSSL. It takes
-  about a minute.
+  under half a minute with 12 cores.
 
 ### 2.6 Libraries
 
@@ -396,8 +396,9 @@ their version (`software/src/<name>-<version>`), each in its own prefix:
 - **`buf` 1.74.0**, the lint and breaking-change checks of Protobuf contracts: the
   release's binary, checked against the release's `sha256.txt`.
 
-They need CMake 3.25+, Ninja and git. Together they take about six minutes with
-12 cores, most of it protobuf and abseil, and their build trees take little disk.
+They need CMake 3.25+, Ninja and git. Together they take about five and a half
+minutes with 12 cores, most of it protobuf and abseil, and their build trees take
+little disk.
 
 ### 2.7 Components for Windows
 

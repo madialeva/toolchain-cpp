@@ -42,7 +42,7 @@
 #                                                 <executable>
 #
 # System requirements: the native compiler (the system's gcc-toolset), make, m4, bzip2,
-# xz, curl, gpgv, and about 9 GB of free disk for the build trees, removed at the end.
+# xz, curl, gpgv, and about 7 GB of free disk for the build trees, removed at the end.
 # It takes about a quarter of an hour with 12 cores; the compiler takes 0.5 GB.
 set -euo pipefail
 # shellcheck source=../lib/common.sh

@@ -49,20 +49,20 @@
 
 ## 3. Regenerar todo el software
 
-- [ ] 3.1 Borrar de `software/` todos los prefijos y `src/`, menos `gcc-16.2.0`. Después, instalar los dieciséis componentes desde cero, uno a uno en el orden de `install.sh` y en segundo plano, midiendo el tiempo de cada uno y el pico de disco (decisión 8). Verificar:
+- [x] 3.1 Borrar de `software/` todos los prefijos y `src/`, menos `gcc-16.2.0`. Después, instalar los dieciséis componentes desde cero, uno a uno en el orden de `install.sh` y en segundo plano, midiendo el tiempo de cada uno y el pico de disco (decisión 8). Verificar:
   - que `./install.sh --list` los da todos por instalados;
   - que una segunda ejecución con todos no instala nada.
-- [ ] 3.2 Comprobar lo instalado:
+- [x] 3.2 Comprobar lo instalado:
   - las versiones de `--list`, de `protoc`, `pg_config`, `buf` y el `g++` cruzado;
   - que ningún ELF de `software/`, salvo `gcc-16.2.0`, tiene run path a una `libstdc++` ni a `gcc-16.2.0`;
   - que `protoc` y las herramientas del Qt estático arrancan desde `env -i`;
   - que `components/gcc-mingw.sh --check` pasa con Wine;
   - que el toolset compila y ejecuta un programa en C++26 con reflexión, sin run path.
-- [ ] 3.3 Comprobar los proyectos sin tocar sus repositorios, con directorios de build en `tmp/` que después se borran:
+- [x] 3.3 Comprobar los proyectos sin tocar sus repositorios, con directorios de build en `tmp/` que después se borran:
   - guita se compila con sus presets `native`, `static` y `windows` de hoy (con `software/gcc-16.2.0`) y con el preset `native` cambiando el compilador por el del toolset, y pasa sus tests si los tiene;
-  - el `.exe` de `windows` pasa `components/gcc-mingw.sh --check <exe>`;
-  - gambasse se compila con su preset nativo y el compilador del toolset.
-- [ ] 3.4 Poner en `docs/toolchain.md` los tiempos y el disco medidos en 3.1 para `gcc-mingw`, `qt-static`, `qt-mingw`, las librerías y los componentes para Windows. Verificar que coinciden con las mediciones.
+  - el `.exe` de `windows` importa solo DLLs de Windows según la comprobación de guita (`scripts/build-windows.sh --check <exe>`), y no usa el TLS emulado. `components/gcc-mingw.sh --check <exe>` no sirve aquí: solo admite las DLLs del runtime de C, y una aplicación Qt importa muchas más de Windows;
+  - gambasse se compila con su preset nativo y el compilador del toolset, y pasa sus tests.
+- [x] 3.4 Poner en `docs/toolchain.md` los tiempos y el disco medidos en 3.1 para `gcc-mingw`, `qt-static`, `qt-mingw`, las librerías y los componentes para Windows. Verificar que coinciden con las mediciones.
 
 ## 4. Verificación
 
