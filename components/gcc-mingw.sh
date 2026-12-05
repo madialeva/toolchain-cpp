@@ -27,10 +27,11 @@
 #
 # The installation ends checking the compiler: it builds a C++26 test program with
 # threads, thread_local, exceptions, copies of standard exceptions and shared_ptr,
-# optimized and not, fails if the program imports any
-# DLL that is not of the system or uses the emulated TLS, and runs it with Wine if
-# there is one, in a Wine prefix of its own (~/.wine is not touched) and without a
-# display.
+# optimized and not, fails if the program imports any DLL but the Windows kernel's and
+# the UCRT's or uses the emulated TLS, and runs it with Wine if there is one, in a Wine
+# prefix of its own (~/.wine is not touched) and without a display. The check of a given
+# executable is laxer: it only fails on a DLL of GCC's runtime or of another C runtime,
+# or on the emulated TLS; the other DLLs it imports are the executable's own.
 #
 # It also installs toolchain.cmake, the CMake toolchain file of the compiler, with
 # every path relative to itself, and applies to the installed libstdc++ headers the
@@ -40,8 +41,9 @@
 #
 #   components/gcc-mingw.sh                       install, then check
 #   components/gcc-mingw.sh --check               only check the installed compiler
-#   components/gcc-mingw.sh --check <executable>  only check the DLLs and the TLS of
-#                                                 <executable>
+#   components/gcc-mingw.sh --check <executable>  only check that <executable> links
+#                                                 GCC's runtime in, with the UCRT and
+#                                                 the native TLS
 #
 # System requirements: the system's gcc-toolset (its gcc-c++), make, m4, bzip2, xz, curl,
 # gpg, gpgv, rpm2cpio, cpio and patch, and about 7 GB of free disk for the build trees,
@@ -68,16 +70,33 @@ PREFIXES=("$PREFIX")
 is_installed() { installed "$PREFIX" && [[ -f "$PREFIX/toolchain.cmake" ]] && headers_patched; }
 USAGE="[--status | --check [<executable>]]"
 
-# check_executable <executable>: fails, naming them, if <executable> imports a DLL that
-# is not of the system, the Windows kernel's or the UCRT's (objdump -p), or carries
-# symbols of the emulated TLS (nm: an executable without symbols shows none)
+# check_executable <executable> [--system-only]: fails, naming them, if <executable>
+# imports a DLL of GCC's runtime (libstdc++, libgcc, winpthreads, ...: this compiler
+# links them in, and builds no DLL of them) or of another C runtime than the UCRT
+# (objdump -p), or carries symbols of the emulated TLS (nm: an executable without
+# symbols shows none). Any other DLL, such as those of Windows that a Qt application
+# imports, is the executable's own: a project checks its list itself. With
+# --system-only, for the compiler's test program, it also fails on any DLL that is not
+# the Windows kernel's or the UCRT's
 check_executable() {
-    local exe="$1" problems=() dlls dll symbol
+    local exe="$1" system_only="${2:-}" problems=() dlls dll symbol
+    [[ -f "$exe" ]] || die "$exe does not exist"
     dlls="$(LC_ALL=C "$PREFIX/bin/$TARGET-objdump" -p "$exe" | sed -n 's/^[[:space:]]*DLL Name: //p')"
     while read -r dll; do
         case "${dll,,}" in
             "" | kernel32.dll | ucrtbase.dll | api-ms-win-crt-*.dll) ;;
-            *) problems+=("imports $dll") ;;
+            libstdc++-*.dll | libgcc_s_*.dll | libwinpthread-*.dll | libatomic-*.dll | libgomp-*.dll | \
+                libssp-*.dll | libquadmath-*.dll)
+                problems+=("imports $dll, of GCC's runtime, which is linked in instead")
+                ;;
+            msvcrt.dll | msvcr[0-9]*.dll)
+                problems+=("imports $dll, a C runtime other than the UCRT")
+                ;;
+            *)
+                if [[ "$system_only" == --system-only ]]; then
+                    problems+=("imports $dll, which is not the Windows kernel's nor the UCRT's")
+                fi
+                ;;
         esac
     done <<<"$dlls"
     while read -r symbol; do
@@ -89,7 +108,11 @@ check_executable() {
         printf '  %s\n' "${problems[@]}" >&2
         return 1
     fi
-    say "$exe imports only these DLLs of the system:"
+    if [[ "$system_only" == --system-only ]]; then
+        say "$exe imports only these DLLs of the system:"
+    else
+        say "$exe links GCC's runtime in, with the UCRT and the native TLS; it imports these DLLs:"
+    fi
     # shellcheck disable=SC2001 # indents every line of a multi-line text
     sed 's/^/     /' <<<"$dlls"
 }
@@ -189,8 +212,8 @@ check_compiler() {
     write_test_program >test.cpp
     "$PREFIX/bin/$TARGET-g++" -std=c++26 -O2 -o test.exe test.cpp
     "$PREFIX/bin/$TARGET-g++" -std=c++26 -O0 -o test-O0.exe test.cpp
-    check_executable test.exe
-    check_executable test-O0.exe
+    check_executable test.exe --system-only
+    check_executable test-O0.exe --system-only
 
     if ! command -v wine >/dev/null; then
         echo ">> warning: no wine in the PATH: test.exe and test-O0.exe were not run" >&2

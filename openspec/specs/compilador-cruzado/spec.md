@@ -33,15 +33,19 @@ Los ejecutables que genera el compilador cruzado SHALL necesitar solo DLLs del s
 - **THEN** solo aparecen DLLs del núcleo de Windows y del UCRT, y ninguna del runtime de GCC (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`) ni el runtime de C antiguo (`msvcrt.dll`)
 
 ### Requirement: Comprobación del compilador cruzado
-La instalación del compilador cruzado SHALL terminar comprobándolo, y la comprobación SHALL poder repetirse a demanda sobre el compilador ya instalado. La comprobación MUST compilar un programa de prueba en C++26 que use hilos, variables `thread_local`, excepciones y punteros compartidos. MUST fallar si el ejecutable necesita alguna DLL que no sea del sistema, nombrándola. La comprobación de las DLLs SHALL poder aplicarse también a un ejecutable dado. Si Wine está instalado, la comprobación MUST ejecutar el programa de prueba con él, sin abrir ventanas ni tocar la configuración de Wine del usuario, y MUST fallar si el programa no termina con el resultado esperado. Sin Wine, MUST avisar de que no lo ha ejecutado, sin fallar por ello.
+La instalación del compilador cruzado SHALL terminar comprobándolo, y la comprobación SHALL poder repetirse a demanda sobre el compilador ya instalado. La comprobación MUST compilar un programa de prueba en C++26 que use hilos, variables `thread_local`, excepciones y punteros compartidos. MUST fallar, nombrándola, si el programa de prueba importa alguna DLL que no sea del núcleo de Windows ni del UCRT, o si usa el TLS emulado. La comprobación SHALL poder aplicarse también a un ejecutable dado, como el de un proyecto, en lo que el compilador garantiza: MUST fallar, nombrándola, si importa una DLL del runtime de GCC o de un runtime de C distinto del UCRT, o si usa el TLS emulado, y MUST aceptar cualquier otra DLL, como las de Windows que importa una aplicación Qt, que cada proyecto comprueba con su propia lista. Si Wine está instalado, la comprobación MUST ejecutar el programa de prueba con él, sin abrir ventanas ni tocar la configuración de Wine del usuario, y MUST fallar si el programa no termina con el resultado esperado. Sin Wine, MUST avisar de que no lo ha ejecutado, sin fallar por ello.
 
 #### Scenario: Compilador correcto
 - **WHEN** se ejecuta la comprobación sobre el compilador cruzado instalado, en una máquina con Wine
 - **THEN** termina sin errores y muestra las DLLs que importa el programa de prueba, todas del sistema, y la salida de ejecutarlo
 
 #### Scenario: Una DLL que sobra
-- **WHEN** se comprueba un ejecutable que importa una DLL que no es del sistema, como `libstdc++-6.dll`
+- **WHEN** se comprueba un ejecutable que importa una DLL del runtime de GCC, como `libstdc++-6.dll`, o el runtime de C antiguo, `msvcrt.dll`
 - **THEN** la comprobación falla y nombra esa DLL
+
+#### Scenario: Ejecutable de un proyecto
+- **WHEN** se comprueba un ejecutable que, además del núcleo de Windows y del UCRT, importa otras DLLs de Windows o del propio proyecto, y lleva dentro el runtime de GCC con el TLS nativo
+- **THEN** la comprobación termina sin errores y lista las DLLs que importa
 
 #### Scenario: Sin Wine
 - **WHEN** se ejecuta la comprobación en una máquina sin Wine
