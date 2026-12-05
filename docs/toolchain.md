@@ -312,8 +312,16 @@ against the key of its release manager, pinned by its fingerprint (§1.4).
     disabled (`WINEDLLOVERRIDES`); and within two minutes. Without Wine it warns
     and skips the run.
 
-  `--check <executable>` applies the DLL and TLS checks to any executable (the
-  TLS one needs its symbols).
+  `--check <executable>` checks a given executable, such as a project's, for what
+  this compiler guarantees: that it links GCC's runtime in, with the UCRT and the
+  native TLS. It fails, naming them, on a DLL of GCC's runtime
+  (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`, ...), which
+  this compiler links in and builds no DLL of, on a C runtime other than the UCRT
+  (`msvcrt.dll`, `msvcr*.dll`), and on symbols of the emulated TLS, which only an
+  executable with symbols shows. It lists the DLLs it imports, and accepts any
+  other: those of Windows that a Qt application imports (`USER32.dll`,
+  `d3d11.dll`, `WS2_32.dll`, ...) depend on the application, so a project checks
+  them against its own list.
 - **The CMake toolchain file**, `software/gcc-16.2.1-mingw/toolchain.cmake`, builds
   for 64-bit Windows with this compiler: `-DCMAKE_TOOLCHAIN_FILE=` with its path,
   and the prefixes of the `-mingw` components a build needs in

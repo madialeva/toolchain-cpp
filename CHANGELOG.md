@@ -45,6 +45,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   again. No component installs `gcc-16.2.0` or `gcc-16.2.0-mingw` any more: remove
   them by hand once no project uses them.
 
+### Fixed
+
+- `components/gcc-mingw.sh --check <executable>` accepts the DLLs of Windows that a
+  Qt application imports. It checked a project's executable as strictly as the
+  compiler's test program, so it failed on any DLL but the kernel's and the UCRT's.
+  It now fails only on a DLL of GCC's runtime (`libstdc++-6.dll`,
+  `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`, ...), on a C runtime other than the
+  UCRT (`msvcrt.dll`), and on the emulated TLS. It lists the DLLs the executable
+  imports, which a project checks against its own list.
+
 ## [0.2.0] - 2026-11-02
 
 Components to build a project for 64-bit Windows from Linux.
