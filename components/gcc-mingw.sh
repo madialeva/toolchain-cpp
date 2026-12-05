@@ -5,8 +5,9 @@
 #   - binutils $BINUTILS_VERSION   assembler, linker and the other binary tools
 #   - mingw-w64 $MINGW_VERSION     Windows and C runtime headers, the C runtime (CRT)
 #                                  and winpthreads
-#   - GCC $GCC_VERSION, C and C++  a GNU release of the native compiler's major
-#                                  version, built with the native compiler
+#   - GCC $GCC_VERSION, C and C++  the native compiler's release, from the same sources
+#                                  (lib/common.sh, gcc_sources), built with the
+#                                  system's gcc-toolset
 #
 # The target is fixed: Windows 10 or later (the minimum of Qt 6.12) with the Universal
 # C Runtime (UCRT), SEH exceptions, POSIX threads on winpthreads and GCC's native
@@ -20,8 +21,9 @@
 # so the directory can be moved.
 #
 # Every download is checked against its signature before anything is built or removed:
-# GCC and binutils with the GNU keyring, and mingw-w64 with the key of its release
-# manager, fetched once from keyserver.ubuntu.com by the fingerprint fixed below.
+# GCC's source package with Oracle's key (lib/common.sh), binutils with the GNU keyring,
+# and mingw-w64 with the key of its release manager, fetched once from
+# keyserver.ubuntu.com by the fingerprint fixed below.
 #
 # The installation ends checking the compiler: it builds a C++26 test program with
 # threads, thread_local, exceptions, copies of standard exceptions and shared_ptr,
@@ -41,9 +43,10 @@
 #   components/gcc-mingw.sh --check <executable>  only check the DLLs and the TLS of
 #                                                 <executable>
 #
-# System requirements: the native compiler (the system's gcc-toolset), make, m4, bzip2,
-# xz, curl, gpgv, and about 7 GB of free disk for the build trees, removed at the end.
-# It takes about a quarter of an hour with 12 cores; the compiler takes 0.5 GB.
+# System requirements: the system's gcc-toolset (its gcc-c++), make, m4, bzip2, xz, curl,
+# gpg, gpgv, rpm2cpio, cpio and patch, and about 7 GB of free disk for the build trees,
+# removed at the end. It takes about a quarter of an hour with 12 cores; the compiler
+# takes 0.5 GB.
 set -euo pipefail
 # shellcheck source=../lib/common.sh
 source "$(dirname "$0")/../lib/common.sh"
@@ -139,7 +142,7 @@ int main() {
         }
     }
     // Copies and moves of the exceptions whose members C++26 defines in the headers and
-    // libstdc++.a out of line (patches/gcc-16.2.0-mingw-stdexcept.patch)
+    // libstdc++.a out of line (patches/gcc-16.2.1-mingw-stdexcept.patch)
     std::logic_error logic("logic");
     std::runtime_error runtime("runtime");
     std::range_error range("range");
@@ -216,21 +219,18 @@ check_compiler() {
 }
 
 install() {
-    local gcc_tarball binutils_tarball mingw_tarball mingw_keyring work mingw_src build_cc tarball
-    use_native_gcc
+    local binutils_tarball mingw_tarball mingw_keyring work mingw_src build_cc tarball
+    use_toolset
 
-    # The sources, checked before anything is built or removed
-    gcc_tarball="$SRC/gcc-$GCC_VERSION.tar.xz"
+    # The sources of binutils and mingw-w64, checked before anything is built or removed
     binutils_tarball="$SRC/binutils-$BINUTILS_VERSION.tar.xz"
     mingw_tarball="$SRC/mingw-w64-v$MINGW_VERSION.tar.bz2"
     mingw_keyring="$SRC/mingw-w64-keyring.gpg"
-    download_signed "https://ftpmirror.gnu.org/gcc/gcc-$GCC_VERSION/gcc-$GCC_VERSION.tar.xz" "$gcc_tarball"
     download_signed "https://ftpmirror.gnu.org/binutils/binutils-$BINUTILS_VERSION.tar.xz" "$binutils_tarball"
     download_signed "https://downloads.sourceforge.net/project/mingw-w64/mingw-w64/mingw-w64-release/mingw-w64-v$MINGW_VERSION.tar.bz2" \
         "$mingw_tarball"
     gnu_keyring
     fetch_key "$MINGW_KEY" "$mingw_keyring"
-    check_signature "$GNU_KEYRING" "$gcc_tarball"
     check_signature "$GNU_KEYRING" "$binutils_tarball"
     check_signature "$mingw_keyring" "$mingw_tarball" "$MINGW_KEY"
 
@@ -238,16 +238,16 @@ install() {
     # configure scripts of mingw-w64 would take them
     unset CC CXX CPP CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
 
-    # The source and build trees, in a work directory of their own. GMP, MPFR, MPC and
-    # ISL are built in the GCC source tree: no -devel packages needed
+    # The source and build trees, in a work directory of their own: the GCC sources,
+    # checked, with GMP, MPFR and MPC in their tree (no -devel packages needed)
     work="$SRC/gcc-$GCC_VERSION-mingw-build"
     rm -rf "$work"
     mkdir -p "$work"
+    gcc_sources "$work"
     cd "$work"
-    for tarball in "$gcc_tarball" "$binutils_tarball" "$mingw_tarball"; do
+    for tarball in "$binutils_tarball" "$mingw_tarball"; do
         tar -xf "$tarball"
     done
-    (cd "gcc-$GCC_VERSION" && ./contrib/download_prerequisites)
     mingw_src="$work/mingw-w64-v$MINGW_VERSION"
 
     # Every download is checked: only now does an install that did not finish go away
@@ -255,7 +255,7 @@ install() {
     # The cross tools are found by name (x86_64-w64-mingw32-gcc, ...), and the system may
     # have others of an older release
     export PATH="$PREFIX/bin:$PATH"
-    build_cc=(CC="$NATIVE_GCC_DIR/bin/gcc" CXX="$NATIVE_GCC_DIR/bin/g++")
+    build_cc=(CC="$TOOLSET_DIR/bin/gcc" CXX="$TOOLSET_DIR/bin/g++")
 
     # 1. binutils
     mkdir build-binutils
@@ -287,7 +287,7 @@ install() {
         "../gcc-$GCC_VERSION/configure" --prefix="$PREFIX" --target="$TARGET" \
             --with-sysroot="$PREFIX" --enable-languages=c,c++ --disable-multilib \
             --enable-threads=posix --enable-tls --disable-shared --enable-libstdcxx-time=yes \
-            "${build_cc[@]}"
+            --without-isl "${build_cc[@]}"
         make -j"$(nproc)" all-gcc
         make install-gcc
     )

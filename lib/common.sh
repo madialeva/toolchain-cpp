@@ -74,26 +74,125 @@ component_usage() {
     exit 2
 }
 
-# ---- The native compiler -----------------------------------------------------------
+# ---- The system's gcc-toolset, which builds the compilers -----------------------------
 
-# The native compiler is the system's gcc-toolset of the major version GCC_TOOLSET, which
-# is not a component: it is used by its path, without enabling the toolset, and its
-# driver finds its own binutils. Its libstdc++ is the system's plus a static part with
-# what is newer, so what it builds needs no run path (docs/toolchain.md, "The native
-# compiler")
-NATIVE_GCC_DIR="/opt/rh/gcc-toolset-$GCC_TOOLSET/root/usr"
+# The system's gcc-toolset of the major version GCC_TOOLSET builds the native compiler
+# (gcc) and the cross compiler (gcc-mingw); at the release of versions.sh, it is also the
+# compiler of the projects' CI. It is not a component: it is used by its path, without
+# enabling the toolset, and its driver finds its own binutils (docs/toolchain.md, "The
+# system's gcc-toolset")
+TOOLSET_DIR="/opt/rh/gcc-toolset-$GCC_TOOLSET/root/usr"
 
-# use_native_gcc: for the components built with the native compiler, before anything is
-# downloaded. Fails, naming the package to install, unless the toolset is there with a
-# GCC of its major version
-use_native_gcc() {
+# use_toolset: for the components built with the toolset, before anything is downloaded.
+# Fails, naming the package to install, unless the toolset is there with a GCC of its
+# major version
+use_toolset() {
     local gcc_version=""
-    if [[ -x "$NATIVE_GCC_DIR/bin/gcc" && -x "$NATIVE_GCC_DIR/bin/g++" ]]; then
-        gcc_version="$("$NATIVE_GCC_DIR/bin/g++" -dumpfullversion)" || gcc_version=""
+    if [[ -x "$TOOLSET_DIR/bin/gcc" && -x "$TOOLSET_DIR/bin/g++" ]]; then
+        gcc_version="$("$TOOLSET_DIR/bin/g++" -dumpfullversion)" || gcc_version=""
     fi
     [[ "${gcc_version%%.*}" == "$GCC_TOOLSET" ]] ||
-        die "the native compiler, GCC $GCC_TOOLSET of the system's gcc-toolset-$GCC_TOOLSET, is not" \
-            "in $NATIVE_GCC_DIR: install it as root with dnf install gcc-toolset-$GCC_TOOLSET-gcc-c++"
+        die "GCC $GCC_TOOLSET of the system's gcc-toolset-$GCC_TOOLSET, which builds the compilers, is" \
+            "not in $TOOLSET_DIR: install it as root with dnf install gcc-toolset-$GCC_TOOLSET-gcc-c++"
+}
+
+# ---- The GCC sources ----------------------------------------------------------------
+
+# The sources of gcc and gcc-mingw are those of the toolset's GCC: the source package of
+# gcc-toolset-$GCC_TOOLSET-gcc, which Oracle publishes signed with the key of Oracle
+# Linux 9 (docs/toolchain.md, "The GCC sources")
+GCC_SRPM="gcc-toolset-$GCC_TOOLSET-gcc-$GCC_VERSION-$GCC_SRPM_RELEASE.src.rpm"
+GCC_SRPM_URL="https://oss.oracle.com/ol9/SRPMS-updates/$GCC_SRPM"
+# Oracle Linux release key 1, which signs the packages of Oracle Linux 9
+ORACLE_KEY=3E6D826D3FBAB389C2F38E34BC4D06A08D8B756F
+ORACLE_KEY_URL=https://yum.oracle.com/RPM-GPG-KEY-oracle-ol9
+# The patches of the package that are fixes of the compiler and of libstdc++, applied
+# with their -p level as its spec applies them; the rest are Red Hat's packaging (the
+# libstdc++ of its toolsets, its tests, Fortran, offloading)
+GCC_SRPM_PATCHES=(gcc16-pr119006.patch:0 gcc16-pr126667.patch:0 gcc16-RHEL-150603.patch:1)
+
+# oracle_rpmdb: an RPM database of its own in SRC, made once, with Oracle's key as its only
+# key: the key is downloaded from Oracle, and only the one whose primary fingerprint is
+# ORACLE_KEY goes in. rpmkeys needs no root with --dbpath; gpg runs in a temporary home
+ORACLE_RPMDB="$SRC/oracle-rpmdb"
+oracle_rpmdb() {
+    local file="$SRC/RPM-GPG-KEY-oracle-ol9" home
+    [[ -d "$ORACLE_RPMDB" ]] && return
+    download "$ORACLE_KEY_URL" "$file"
+    home="$(mktemp -d)"
+    if ! GNUPGHOME="$home" gpg --batch --quiet --import "$file" 2>/dev/null ||
+        ! GNUPGHOME="$home" gpg --batch --armor --export "$ORACLE_KEY" >"$home/key.asc" ||
+        [[ ! -s "$home/key.asc" ]]; then
+        rm -rf "$home"
+        die "the key $ORACLE_KEY is not in $file: remove it and run this again"
+    fi
+    rm -rf "$ORACLE_RPMDB.part"
+    mkdir -p "$ORACLE_RPMDB.part"
+    rpmkeys --dbpath "$ORACLE_RPMDB.part" --import "$home/key.asc" || die "cannot import $ORACLE_KEY"
+    rm -rf "$home"
+    mv "$ORACLE_RPMDB.part" "$ORACLE_RPMDB"
+}
+
+# check_rpm_signature <package>: checks that <package> is signed by Oracle's key and
+# that its digests match. An unsigned package passes rpmkeys with its digests alone, so
+# the line of the signature is required
+check_rpm_signature() {
+    local package="$1" output
+    oracle_rpmdb
+    if output="$(LC_ALL=C rpmkeys --dbpath "$ORACLE_RPMDB" --checksig -v "$package")" &&
+        grep -qi "Signature, key ID ${ORACLE_KEY: -8}: OK" <<<"$output"; then
+        return
+    fi
+    die "bad signature for $package: remove it and run this again"
+}
+
+# gcc_sources <directory>: the GCC sources in <directory>/gcc-$GCC_VERSION, with the
+# package's fixes applied and GMP, MPFR and MPC in the source tree (no -devel packages),
+# after checking the package. The package stays in SRC
+gcc_sources() {
+    local dir="$1" package="$SRC/$GCC_SRPM" entry
+    download "$GCC_SRPM_URL" "$package"
+    check_rpm_signature "$package"
+    mkdir -p "$dir/package"
+    (cd "$dir/package" && rpm2cpio "$package" | cpio -idm --quiet) || die "cannot extract $package"
+    tar -xf "$dir/package/gcc-$GCC_VERSION-"*.tar.xz -C "$dir"
+    mv "$dir/gcc-$GCC_VERSION-"*/ "$dir/gcc-$GCC_VERSION"
+    for entry in "${GCC_SRPM_PATCHES[@]}"; do
+        patch -d "$dir/gcc-$GCC_VERSION" -s -f -p"${entry##*:}" <"$dir/package/${entry%:*}" ||
+            die "${entry%:*} of $GCC_SRPM does not apply"
+    done
+    rm -rf "$dir/package"
+    # Without ISL, as the toolset: it only serves the Graphite loop optimizations
+    (cd "$dir/gcc-$GCC_VERSION" && ./contrib/download_prerequisites --no-graphite)
+}
+
+# ---- The native compiler -----------------------------------------------------------
+
+# The native compiler is the gcc component, in GCC_DIR: the toolset's GCC built for the
+# x86-64 baseline (docs/toolchain.md, "gcc")
+GCC_DIR="$SOFTWARE_DIR/gcc-$GCC_VERSION"
+
+# gcc_installed: the native compiler is installed, or its prefix is a link to a GCC of
+# the same version (the toolset's, in the CI of the projects)
+gcc_installed() {
+    if [[ -L "$GCC_DIR" ]]; then
+        [[ -x "$GCC_DIR/bin/g++" && "$("$GCC_DIR/bin/g++" -dumpfullversion)" == "$GCC_VERSION" ]]
+    else
+        installed "$GCC_DIR"
+    fi
+}
+
+# libstdcxx_dir: the directory of the native compiler's libstdc++
+libstdcxx_dir() {
+    dirname "$(readlink -f "$("$GCC_DIR/bin/g++" -print-file-name=libstdc++.so)")"
+}
+
+# use_native_gcc: for the components built with the native compiler. Its libstdc++ is
+# newer than the system's, so the executables they install get a run path to its
+# directory (LIBSTDCXX_DIR)
+use_native_gcc() {
+    require gcc
+    LIBSTDCXX_DIR="$(libstdcxx_dir)"
 }
 
 # cmake_native <source> <build> <prefix> [cmake options...]: configures, builds and
@@ -105,8 +204,8 @@ cmake_native() {
     rm -rf "$build"
     cmake -S "$source" -B "$build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" \
-        -DCMAKE_C_COMPILER="$NATIVE_GCC_DIR/bin/gcc" -DCMAKE_CXX_COMPILER="$NATIVE_GCC_DIR/bin/g++" \
-        -DCMAKE_CXX_STANDARD=26 "$@"
+        -DCMAKE_C_COMPILER="$GCC_DIR/bin/gcc" -DCMAKE_CXX_COMPILER="$GCC_DIR/bin/g++" \
+        -DCMAKE_CXX_STANDARD=26 -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath,$LIBSTDCXX_DIR" "$@"
     cmake --build "$build" -j"$(nproc)"
     cmake --install "$build"
     rm -rf "$build"
