@@ -68,13 +68,13 @@ Una descarga que no coincide MUST hacer fallar la instalación antes de compilar
 - **THEN** la instalación falla igual que con una firma incorrecta
 
 ### Requirement: Uso desde un proyecto
-El repositorio SHALL documentar cómo un proyecto clonado a su lado (`../toolchain-cpp`) usa los componentes instalados y el compilador nativo del sistema:
+El repositorio SHALL documentar cómo un proyecto clonado a su lado (`../toolchain-cpp`) usa los componentes instalados, el compilador nativo entre ellos:
 - desde sus presets de CMake, sin variables de entorno;
 - desde sus scripts;
-- desde su CI, con la versión de este repositorio que fija el proyecto, en el mismo sistema y con el mismo compilador nativo que en local.
+- desde su CI, con la versión de este repositorio que fija el proyecto, en el mismo sistema que en local y con la release del `gcc-toolset` de la que se compila el compilador nativo, enlazada como compilador nativo.
 
-Las rutas que documenta MUST ser las de la estructura del directorio de instalación, y la del compilador nativo del sistema.
+Las rutas que documenta MUST ser las de la estructura del directorio de instalación.
 
 #### Scenario: Un proyecto junto al repositorio
-- **WHEN** un proyecto clonado junto a este repositorio configura un preset que nombra el compilador nativo del sistema por su ruta y los componentes instalados con una ruta relativa al proyecto
+- **WHEN** un proyecto clonado junto a este repositorio configura un preset que nombra el compilador nativo y los componentes instalados con una ruta relativa al proyecto
 - **THEN** encuentra el compilador, Qt y las librerías, y compila

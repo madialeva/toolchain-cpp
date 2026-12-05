@@ -1,7 +1,8 @@
 # toolchain-cpp: technical reference
 
-The toolchain of the maintainer's C++ projects on GCC 16.2, built without root
-with the system's GCC 16. This document describes the conventions every
+The toolchain of the maintainer's C++ projects on GCC 16.2.1, built without root:
+the native and the cross compiler are built here, with the system's GCC 16, from
+the sources of that same GCC. This document describes the conventions every
 component follows and, for each one, what it installs, with which options and
 why. The components and how to install them are in the [README](../README.md).
 
@@ -14,16 +15,15 @@ which git ignores:
 
 - `software/src/`: the downloads (tarballs, signatures, keyrings, git clones)
   and the source trees kept for later rebuilds;
-- one prefix per component, named after its version: `gcc-16.2.0-mingw`,
-  `Qt/6.12.0/gcc_64`, `Qt/6.12.0-static`, `protobuf-36.2`, ...
+- one prefix per component, named after its version: `gcc-16.2.1`,
+  `gcc-16.2.1-mingw`, `Qt/6.12.0/gcc_64`, `Qt/6.12.0-static`, `protobuf-36.2`, ...
 
-The prefixes, with the path of the native compiler (§1.5), are the contract with
-the projects, whose presets and scripts name them; they are the same as in the
-`~/software` the projects used before this repository, so a project moves by
-changing the base of its paths. The only thing installed outside `SOFTWARE_DIR`
-is the Python that uv manages (for `qt-wasm`), in uv's standard location. The
-system packages the components need, the native compiler among them, are
-installed beforehand by root; the repository never runs anything as root.
+The prefixes, the native compiler's among them (§1.5), are the contract with the
+projects, whose presets and scripts name them. The only thing installed outside
+`SOFTWARE_DIR` is the Python that uv manages (for `qt-wasm`), in uv's standard
+location. The system packages the components need, the GCC 16 that builds the
+compilers among them (§1.6), are installed beforehand by root; the repository
+never runs anything as root.
 
 What is built carries absolute paths (libtool's `.la` files, the run path of
 `pg_config` to its libraries, ...), so the repository is not moved after
@@ -63,54 +63,114 @@ Every download is checked before anything is built or removed (`lib/common.sh`):
 
 | How | Used for |
 |---|---|
-| Signature, against the GNU keyring (`gnu-keyring.gpg`, downloaded once from ftp.gnu.org) | GCC and binutils, for `gcc-mingw` |
+| Signature of the source package, against Oracle's key pinned by its fingerprint, in an RPM database of its own (§1.7) | The GCC sources, for `gcc` and `gcc-mingw` |
+| The SHA-512 that the GCC sources pin (`contrib/download_prerequisites`) | GMP, MPFR and MPC, for `gcc` and `gcc-mingw` |
+| Signature, against the GNU keyring (`gnu-keyring.gpg`, downloaded once from ftp.gnu.org) | binutils, for `gcc-mingw` |
 | Signature, against a key pinned by its fingerprint: fetched once from keyserver.ubuntu.com, and gpgv's `VALIDSIG` must name that primary key, so a good signature of another key fails | mingw-w64 (`.sig`), OpenSSL (`.asc`, made by a subkey of OpenSSL's signing key) |
 | The SHA-256 its server publishes (`<url>.sha256`) | Qt's tarballs, PostgreSQL |
 | The checksums of the release | buf |
 | A shallow clone of the version's tag from the official repository | libpqxx, cpp-httplib, protobuf (also their `-mingw` builds) |
-| A SHA-256 pinned in the repository, copied from the release | shellcheck (§1.6) |
+| A SHA-256 pinned in the repository, copied from the release | shellcheck (§1.8) |
 
 A download that does not match fails, naming the file to remove.
 
 ### 1.5 The native compiler
 
-The native compiler is not a component: it is the system's GCC 16,
-`gcc-toolset-16` of Enterprise Linux 9 (GCC 16.2.1 of Red Hat, a snapshot of the
-GCC 16 branch after 16.2.0, with binutils 2.46, on Oracle Linux 9.9), installed by
-root with `dnf install gcc-toolset-16-gcc-c++`. Its major version is
-`GCC_TOOLSET` in `versions.sh`. Every component that builds C or C++ for Linux
-uses it, and so does `gcc-mingw` to build the cross compiler.
+The native compiler is the `gcc` component (§2.1): GCC 16.2.1 for the x86-64
+baseline, in `software/gcc-16.2.1`. Every component that builds C or C++ for
+Linux uses it by its path (`GCC_DIR` in `lib/common.sh`), and so do the projects.
+
+- **A run path to its `libstdc++`.** Its `libstdc++` is newer than the system's
+  (`GLIBCXX_3.4.29` on EL9), so what the components install with an executable
+  (`protoc`, the static Qt's tools) gets a run path to its directory, and runs
+  without `LD_LIBRARY_PATH`. A project's executables need the same run path, or
+  `-static-libstdc++`.
+- **C++26.** The C++ libraries are built in C++26, the projects' standard: abseil
+  aliases `std` types depending on the standard, and must agree with the
+  projects. It supports reflection (`-freflection`), and has `libstdc++exp.a`
+  (`std::stacktrace`, C++26 contracts).
+- **The x86-64 baseline.** Its default is `-march=x86-64 -mtune=generic`, and its
+  runtime libraries (libgcc, libstdc++) are built for it, so an executable it
+  links with `-static-libstdc++ -static-libgcc` carries no instruction beyond the
+  baseline. Code for a later level asks for it with `-march`, as `qt-static`
+  does (§2.4).
+- **The CPU level note of glibc.** The startup file of EL9's glibc, `crt1.o`,
+  declares that the program needs x86-64-v2 (`x86 ISA needed` in its
+  `.note.gnu.property`), and the linker passes that on to every executable, so
+  the glibc loader of the machine where it runs refuses to start it on an older
+  CPU, whatever its code needs. The linker cannot lower the level: an executable
+  for older CPUs removes the note after linking
+  (`objcopy --remove-section .note.gnu.property`), and `readelf -n` shows that it
+  is gone.
+- **In the CI**, the projects' and this repository's, `software/gcc-16.2.1` is a
+  symbolic link to the system's toolset (§1.6), at the release whose sources the
+  component builds, and the component builds nothing (§2.1). There the code is
+  for x86-64-v2, the toolset's default, and needs no run path: the CI builds no
+  self-contained executable for older CPUs.
+
+### 1.6 The system's gcc-toolset
+
+The system's GCC 16, `gcc-toolset-16` of Enterprise Linux 9 (Red Hat's GCC 16.2.1,
+with binutils 2.46, on Oracle Linux 9.9), installed by root with
+`dnf install gcc-toolset-16-gcc-c++`, builds the two compilers, `gcc` and
+`gcc-mingw`; no other component uses it. Its major version is `GCC_TOOLSET` in
+`versions.sh`.
 
 - **By its path, without enabling it.** The components call
-  `/opt/rh/gcc-toolset-16/root/usr/bin/gcc` and `g++` (`NATIVE_GCC_DIR` in
+  `/opt/rh/gcc-toolset-16/root/usr/bin/gcc` and `g++` (`TOOLSET_DIR` in
   `lib/common.sh`), without `scl enable` or the toolset's `enable` script, which
   would also change `LD_LIBRARY_PATH` and `PKG_CONFIG_PATH` in their builds. The
   driver finds its own `as` and `ld` (binutils 2.46), whatever comes first in the
   PATH.
-- **Checked before anything is downloaded.** A component that builds with it fails,
-  naming the package to install, unless its `g++` is there and its major version
-  is `GCC_TOOLSET`. Only the major version is checked: `dnf update` moves the
-  toolset to later releases of GCC 16 (16.2.1, 16.3.1, ...), which keep its ABI,
-  so what is installed keeps working. The stamps do not notice such an update:
-  building again with the new release means removing the prefixes.
-- **No run path.** The toolset's `libstdc++.so` is a linker script: the system's
-  `libstdc++.so.6` (`GLIBCXX_3.4.29` on EL9), plus `libstdc++_nonshared.a`, from
-  which what is newer goes into each executable. What it builds runs on any EL9
-  with nothing else, without a run path or `LD_LIBRARY_PATH`, and shares the
-  system's `libstdc++` with the desktop Qt kit, which needs that same version.
-  `-static-libstdc++` works too: the toolset has `libstdc++.a`.
-- **C++26.** It supports C++26 and reflection (`-freflection`). The C++ libraries
-  are built in C++26, the projects' standard: abseil aliases `std` types
-  depending on the standard, and must agree with the projects.
-- **Red Hat's defaults stay:** code for x86-64-v2 (`--with-arch_64=x86-64-v2`, the
-  baseline of EL9 itself, which any x86-64 CPU since 2009 has), Intel CET
-  (`-fcf-protection=full`), and no PIE by default. Everything built with it, the
-  projects' self-contained executables included, needs an x86-64-v2 CPU.
-- **What it lacks:** Red Hat ships no `libstdc++exp.a`, so `std::stacktrace` and
-  C++26 contracts (`-fcontracts`, which links `-lstdc++exp`) do not link. The
-  projects use neither.
+- **Checked before anything is downloaded.** `gcc` and `gcc-mingw` fail, naming the
+  package to install, unless its `g++` is there and its major version is
+  `GCC_TOOLSET`. Only the major version is checked: the compilers are built from
+  the sources that `versions.sh` pins (§1.7), so a later release of the toolset,
+  which `dnf update` brings, changes nothing in them. The CI installs the pinned
+  release itself (§3).
+- **Why it is not the native compiler.** Red Hat builds it for x86-64-v2
+  (`--with-arch_64=x86-64-v2`, the baseline of EL9 itself), and its runtime
+  archives too (`libstdc++_nonshared.a`, `libstdc++.a`, `libgcc.a`): an executable
+  it links carries x86-64-v2 instructions of those archives (SSE4.2, POPCNT, ...),
+  even with `-march=x86-64`, and some of the projects' executables must run on
+  older CPUs. It also lacks `libstdc++exp.a`.
 
-### 1.6 Checking the scripts
+### 1.7 The GCC sources
+
+`gcc` and `gcc-mingw` are built from the sources of the toolset's GCC: the source
+package of `gcc-toolset-16-gcc` that Oracle publishes for Oracle Linux 9,
+`gcc-toolset-16-gcc-16.2.1-1.2.el9_9.src.rpm` from oss.oracle.com. The native
+compiler of local work, the compiler of the CI (§1.5) and the cross compiler are
+therefore one release, from the same sources. `GCC_VERSION` and
+`GCC_SRPM_RELEASE` in `versions.sh` name it, and change together: Red Hat
+publishes several releases of one version (gcc-toolset-14 had six of 14.2.1),
+each a later snapshot of the branch.
+
+- **Checked against Oracle's key.** The package is signed with Oracle Linux
+  release key 1, pinned by its fingerprint
+  (`3E6D 826D 3FBA B389 C2F3 8E34 BC4D 06A0 8D8B 756F`): the key is downloaded
+  once from yum.oracle.com, gpg exports from it, in a temporary home, only the
+  key with that primary fingerprint, and `rpmkeys` imports it into an RPM
+  database of its own, `software/src/oracle-rpmdb`, with no root.
+  `rpmkeys --checksig` must then report a good signature of that key: its
+  digests alone, which an unsigned package also passes, are not enough.
+- **Extracted with `rpm2cpio` and `cpio`**, without installing it. It holds Red
+  Hat's tarball of GCC (`gcc-16.2.1-20260807.tar.xz`, a snapshot of the GCC 16
+  branch after 16.2.0) and its patches.
+- **The fixes of the compiler and of libstdc++ are applied**, with the `-p` level
+  of the spec: PR ipa/119006, PR target/126667 (s390) and RHEL-150603
+  (libstdc++'s `time_get`). The other patches are Red Hat's packaging: the
+  libstdc++ of its toolsets (the system's plus a nonshared archive), its build,
+  tests and annobin notes, and languages and offloading that are not built here.
+  When `versions.sh` moves to a new release, its patches are reviewed again.
+- **GMP, MPFR and MPC are built in the source tree**
+  (`contrib/download_prerequisites`, which checks the SHA-512 the sources pin),
+  with no `-devel` packages, and without ISL, as the toolset: it only serves the
+  Graphite loop optimizations.
+
+It needs gpg, rpmkeys and rpm2cpio (the `rpm` package), cpio and patch.
+
+### 1.8 Checking the scripts
 
 `scripts/check-scripts.sh` checks every script of the repository, and the CI runs
 it on every push and pull request (job `Version and scripts`):
@@ -143,18 +203,58 @@ It needs curl, tar with xz and sha256sum.
 
 ## 2. Components
 
-### 2.1 gcc-mingw
+### 2.1 gcc
 
-A GCC 16.2.0 cross compiler for C and C++ that runs on Linux and builds 64-bit
-Windows executables (`x86_64-w64-mingw32`), in `software/gcc-16.2.0-mingw`, built
-with the native compiler (§1.5), with binutils 2.47 and mingw-w64 14.0.0 (the
-Windows and C runtime headers, the C runtime and winpthreads). It is a GNU
-release of the native compiler's major version: the native one, Red Hat's 16.2.1,
-is not a GNU release with a signed tarball. No prebuilt toolchain fits: the
-MinGW-w64 ones with GCC run on Windows, llvm-mingw is Clang, and EL9's
-(`mingw64-gcc` in CodeReady Builder) is GCC 14. GCC and binutils are checked
-against the GNU keyring, and mingw-w64 against the key of its release manager,
-pinned by its fingerprint (§1.4).
+GCC 16.2.1 for C and C++, the native compiler (§1.5), in `software/gcc-16.2.1`:
+the toolset's GCC, from its sources (§1.7), built with the toolset (§1.6) for the
+x86-64 baseline.
+
+- **Configured as a plain GCC**, with C and C++ only and `--disable-multilib`:
+  - `--with-arch=x86-64 --with-tune=generic`: the baseline, the default of the
+    compiler and the level of its runtime libraries, which the new compiler
+    builds;
+  - `--disable-bootstrap`: the toolset that builds it is the same release, so
+    the stages of a bootstrap would only build the same compiler again;
+  - `--enable-checking=release`, and no ISL (§1.7);
+  - `--with-as` and `--with-ld` with the toolset's binutils 2.46, so that a later
+    change of PATH does not give it others (EL9's own are 2.35). If the toolset is
+    removed, build it again.
+
+  Like the toolset, it enables neither PIE nor the stack protector by default.
+  The compiler itself (`cc1plus`, ...) is code of the toolset, for x86-64-v2, as
+  everything on EL9; only what it builds is for the baseline.
+- **A symbolic link counts as installed**, when it points to a GCC of version
+  `GCC_VERSION`: in the CI it points to the toolset (§1.5, §3), and the component
+  builds nothing. A link to a GCC of another version stops it, and it does not
+  remove the link.
+- **The check**, at the end of the installation and on demand with
+  `components/gcc.sh --check` (not of a link):
+  - it builds a C++26 test program the script carries, which prints the names of
+    a struct's members through reflection, counts in a `thread_local` variable in
+    four `std::jthread`s that catch an exception, and fills an `unordered_map`,
+    with `std::format` and iostreams;
+  - twice: with the static runtime (`-static-libstdc++ -static-libgcc`), and with
+    the shared one and a run path to it; it runs both with an empty environment
+    and compares their output with the expected one;
+  - and it fails, naming them and their functions, if the static one carries an
+    instruction beyond the baseline: SSE3, SSSE3, SSE4.1, SSE4.2, POPCNT or
+    CMPXCHG16B (the toolset's `objdump`).
+- **Requirements and cost:** the toolset, make, m4, bzip2, xz, curl and what the
+  sources need (§1.7). It takes about twelve minutes with 12 cores (11 minutes
+  and a half on the development machine), with 6 GB of disk at its peak for the
+  build trees, removed at the end; the compiler takes 0.3 GB, and the source
+  package 0.1 GB.
+
+### 2.2 gcc-mingw
+
+A GCC 16.2.1 cross compiler for C and C++ that runs on Linux and builds 64-bit
+Windows executables (`x86_64-w64-mingw32`), in `software/gcc-16.2.1-mingw`, built
+with the system's toolset (§1.6) from the sources of the native compiler (§1.7),
+with binutils 2.47 and mingw-w64 14.0.0 (the Windows and C runtime headers, the C
+runtime and winpthreads). No prebuilt toolchain fits: the MinGW-w64 ones with GCC
+run on Windows, llvm-mingw is Clang, and EL9's (`mingw64-gcc` in CodeReady
+Builder) is GCC 14. binutils is checked against the GNU keyring, and mingw-w64
+against the key of its release manager, pinned by its fingerprint (§1.4).
 
 - **The target:**
   - Windows 10 or later, the minimum of Qt 6.12, with the Universal C Runtime
@@ -189,11 +289,11 @@ pinned by its fingerprint (§1.4).
   Meanwhile its `bin` goes first in the PATH, since the configure scripts of
   mingw-w64 find the cross tools by name and EL9 has others in `/usr/bin`. The
   compiler's programs (`cc1plus`, `lto1`, ...) link libstdc++ statically, and
-  `libcc1` the system's through the native compiler (§1.5), so nothing in the
-  prefix has a run path out of it. It takes about a quarter of an hour with 12
-  cores (12 minutes on the development machine), with 7 GB of disk at its peak;
-  the compiler takes 0.5 GB, and the tarballs of GCC, binutils and mingw-w64
-  0.15 GB more.
+  `libcc1` the system's through the toolset (§1.6), so nothing in the prefix has
+  a run path out of it. It takes about a quarter of an hour with 12 cores
+  (12 minutes on the development machine), with 7 GB of disk at its peak; the
+  compiler takes 0.5 GB, and the tarballs of binutils and mingw-w64 0.05 GB more,
+  besides the GCC sources (§2.1).
 - **The check**, at the end of the installation and on demand with
   `components/gcc-mingw.sh --check`:
   - it builds with no extra flags, with `-O2` and with `-O0`, a C++26 test program
@@ -214,7 +314,7 @@ pinned by its fingerprint (§1.4).
 
   `--check <executable>` applies the DLL and TLS checks to any executable (the
   TLS one needs its symbols).
-- **The CMake toolchain file**, `software/gcc-16.2.0-mingw/toolchain.cmake`, builds
+- **The CMake toolchain file**, `software/gcc-16.2.1-mingw/toolchain.cmake`, builds
   for 64-bit Windows with this compiler: `-DCMAKE_TOOLCHAIN_FILE=` with its path,
   and the prefixes of the `-mingw` components a build needs in
   `CMAKE_FIND_ROOT_PATH` (and `CMAKE_PREFIX_PATH`). It names the compiler and its
@@ -225,13 +325,13 @@ pinned by its fingerprint (§1.4).
   of the installation: a compiler that lacks it gets it without building
   anything.
 - **A patch of libstdc++'s headers** for C++26 exceptions,
-  `patches/gcc-16.2.0-mingw-stdexcept.patch`. In C++26
+  `patches/gcc-16.2.1-mingw-stdexcept.patch`. In C++26
   (`__cpp_lib_constexpr_exceptions`), GCC 16's headers define inline, to make them
   `constexpr`, members of the `<stdexcept>` exceptions that `libstdc++.a` also
   defines out of line. On ELF the inline copies are weak; on PE/COFF they clash
   with the archive's, and a program that copies a `std::runtime_error` without
   optimizing, or emits the vtable of a `std::range_error`, fails to link with
-  multiple definitions (GCC bug 125151, still open in 16.2.0). libstdc++ already
+  multiple definitions (GCC bug 125151, still open in 16.2.1). libstdc++ already
   marks the same members of the other exceptions `[[gnu::gnu_inline]]`: the inline
   definition serves constant evaluation and inlining but is never emitted, and a
   call that is not inlined uses the library's symbol. The patch marks the
@@ -253,7 +353,7 @@ pinned by its fingerprint (§1.4).
   through `std::__open_terminal` and `std::__write_to_terminal`, which GCC 16 still
   keeps in `libstdc++exp.a`. The test program prints with `std::format` instead.
 
-### 2.2 qt and qt-wasm
+### 2.3 qt and qt-wasm
 
 The official Qt 6.12.0 kits, installed with aqtinstall in a virtual environment
 of its own (`software/aqt-venv`), which checks every archive against the checksums
@@ -279,14 +379,37 @@ build of Qt Quick for Windows (`qt-mingw`) needs on the host. A kit that lacks o
 installed again whole. Requirements: python3 with venv, and git and uv for
 `qt-wasm`. Both take a couple of minutes, most of it downloading.
 
-### 2.3 qt-static
+### 2.4 qt-static and qt-static-x86-64
 
-Qt 6.12.0, static, for Linux, in `software/Qt/6.12.0-static`: the kit of the
-projects' self-contained executables, built with the native GCC from Qt's
-sources. Every tarball is checked against the SHA-256 that download.qt.io
-publishes (Qt's tarballs are not signed), and they stay in `software/src/qt-6.12.0`
-with their source trees.
+Qt 6.12.0, static, for Linux: the kits of the projects' self-contained
+executables, built with the native GCC from Qt's sources. They are one kit for two
+CPU levels, the same modules and options (`lib/qt-static.sh`) with the code built
+for one level or the other:
 
+- **`qt-static`**, in `software/Qt/6.12.0-static`: for x86-64-v2
+  (`-march=x86-64-v2 -mtune=generic`), the CPUs with SSE4.2 and POPCNT (Intel's
+  since 2008, AMD's since 2011);
+- **`qt-static-x86-64`**, in `software/Qt/6.12.0-static-x86-64`: for the x86-64
+  baseline (`-march=x86-64 -mtune=generic`), any x86-64 CPU, for the executables
+  that must also start on older ones.
+
+Every tarball is checked against the SHA-256 that download.qt.io publishes (Qt's
+tarballs are not signed), and they stay in `software/src/qt-6.12.0` with their
+source trees, for both kits and `qt-mingw`.
+
+- **Qt checks the CPU.** QtCore refuses to start, with `Incompatible processor`
+  and the features it misses, on a CPU that lacks a feature its code was built
+  for, so an executable of `qt-static` stops with that message on a CPU older than
+  x86-64-v2 instead of failing at random. `qDumpCPUFeatures()` prints the CPU's
+  features and marks the ones the kit requires: SSE2, SSE3, SSSE3, SSE4.1, SSE4.2
+  and POPCNT with `qt-static`, SSE2 alone with `qt-static-x86-64`. Qt's code for
+  later levels (SSSE3, SSE4.1, AES, AVX2, ...) is in both kits, and runs only after
+  checking the CPU: in an executable of `qt-static-x86-64` built with the native
+  GCC, whose code and static runtime are for the baseline (§1.5), the only
+  instructions beyond it are in QtGui's `_ssse3` and `_sse4` image and drawing
+  routines and in `QHash`'s AES hashing, which Qt calls only after
+  `qCpuHasFeature`. Such an executable still needs the CPU level note of glibc
+  removed after linking (§1.5).
 - **One kit for every project**, with the union of what they use:
   - qtbase with Qt SQL and the SQLite driver on Qt's own copy of SQLite, every
     other driver off;
@@ -311,25 +434,25 @@ with their source trees.
     management, GSSAPI, Brotli or zstd; qttools builds only its Linguist tools.
 - **Qt keeps its default C++ standard.** Unlike abseil's, Qt's ABI does not depend
   on the standard of the application.
-- **Its build tools need no run path:** they only need the system's `libstdc++`
-  (§1.5).
+- **Its build tools** (`moc`, `qmlcachegen`, `lrelease`, ...) get a run path to
+  the native GCC's `libstdc++` (§1.5).
 - **Requirements and cost:** CMake 3.25+, Ninja, and the development packages of
   OpenSSL, libxcb and xcb-util (`xcb-util`, `-wm`, `-image`, `-keysyms`,
   `-renderutil`, `-cursor`), libxkbcommon and libxkbcommon-x11, fontconfig,
-  freetype, Mesa (GL and EGL), X11 and zlib. It takes about half an hour with 12
-  cores (26 minutes on the development machine), and close to 40 GB of free disk
-  at its peak for the build trees, removed after each module; the kit takes
-  1.1 GB, and its tarballs and sources 0.8 GB.
+  freetype, Mesa (GL and EGL), X11 and zlib. Each kit takes about half an hour
+  with 12 cores (28 minutes on the development machine), and close to 40 GB of
+  free disk at its peak for the build trees, in `software/src/qt-6.12.0`, removed
+  after each module; each kit takes 1.1 GB, and the tarballs and sources 0.8 GB.
 
-### 2.4 qt-mingw
+### 2.5 qt-mingw
 
 Qt 6.12.0, static, for 64-bit Windows, in `software/Qt/6.12.0-mingw`: the kit of
 the projects' self-contained Windows executables, cross-built with `gcc-mingw`
-from the tarballs of `qt-static`, with the desktop kit (`qt`) as its host
+from the tarballs of the static kits, with the desktop kit (`qt`) as its host
 (`QT_HOST_PATH`).
 
-- **One kit for every project**, with the union of what they use, as
-  `qt-static`: qtbase with Qt SQL and Qt's own SQLite, qtshadertools, qtsvg,
+- **One kit for every project**, with the union of what they use, as the
+  static kits: qtbase with Qt SQL and Qt's own SQLite, qtshadertools, qtsvg,
   qtdeclarative and qtwebsockets. The Linguist tools come from the host. A kit
   that lacks a module is removed and built again whole.
 - **qtbase** is configured with `gcc-mingw`'s toolchain file and
@@ -355,7 +478,7 @@ from the tarballs of `qt-static`, with the desktop kit (`qt`) as its host
   takes about half an hour with 12 cores (26 minutes on the development
   machine), with close to 40 GB of disk at its peak; the kit takes 0.7 GB.
 
-### 2.5 libpq-static
+### 2.6 libpq-static
 
 libpq of PostgreSQL 18.6, static, in `software/libpq-18.6-static`: the libpq of
 the projects' self-contained executables, built with the native GCC. The tarball
@@ -372,7 +495,7 @@ is checked against the SHA-256 that ftp.postgresql.org publishes.
 - **Requirements:** make, bzip2 and the development packages of OpenSSL. It takes
   under half a minute with 12 cores.
 
-### 2.6 Libraries
+### 2.7 Libraries
 
 Built with the native GCC in C++26, from the official repositories at the tag of
 their version (`software/src/<name>-<version>`), each in its own prefix:
@@ -385,7 +508,8 @@ their version (`software/src/<name>-<version>`), each in its own prefix:
   proxy, and Brotli and zstd stay off, so that the result does not depend on the
   optional libraries installed.
 - **`protobuf` 36.2** with abseil (a submodule, installed next to it): static and
-  PIC, with `protoc`, which only needs the system's `libstdc++` (§1.5). abseil
+  PIC, with `protoc`, which gets a run path to the native GCC's `libstdc++`
+  (§1.5). abseil
   is built in C++26, the projects' standard, so that it and the projects agree on
   the `std` types it aliases (`string_view`, `optional`, ...).
 - **`protobuf-wasm`**: the same protobuf and abseil for WebAssembly, in
@@ -396,15 +520,14 @@ their version (`software/src/<name>-<version>`), each in its own prefix:
 - **`buf` 1.74.0**, the lint and breaking-change checks of Protobuf contracts: the
   release's binary, checked against the release's `sha256.txt`.
 
-They need CMake 3.25+, Ninja and git. Together they take about five and a half
-minutes with 12 cores, most of it protobuf and abseil, and their build trees take
-little disk.
+They need CMake 3.25+, Ninja and git. Together they take about six minutes with
+12 cores, most of it protobuf and abseil, and their build trees take little disk.
 
-### 2.7 Components for Windows
+### 2.8 Components for Windows
 
 The libraries of the projects' Windows builds, cross-built with `gcc-mingw`, static,
 with no DLL in their prefixes, from the same sources as their Linux components (the
-compiler is §2.1, and Qt §2.4):
+compiler is §2.2, and Qt §2.5):
 
 - **`openssl-mingw`:** OpenSSL 3.5.9, of the 3.5 LTS branch (supported until April
   2030), in `software/openssl-3.5.9-mingw`: the TLS of `libpq-mingw`, since Qt for
@@ -457,45 +580,55 @@ minutes, most of it abseil; the five prefixes take 61 MB.
 - **Where:** toolchain-cpp is cloned next to the project (`~/src/toolchain-cpp`
   beside `~/src/guita`), at the tag of the version the project pins, and installs
   the components the project lists in its documentation and its CI, on a system
-  with the native compiler (§1.5).
-- **Presets:** the project's CMake presets name the native compiler by its path,
-  `/opt/rh/gcc-toolset-16/root/usr/bin/g++`, the same in local work and in the
-  CI, and the prefixes from the project's parent directory, with no environment
-  variables: `${sourceParentDir}/toolchain-cpp/software/Qt/6.12.0/gcc_64`, ... Not
+  with the toolset that builds the compilers (§1.6).
+- **Presets:** the project's CMake presets name the prefixes from the project's
+  parent directory, with no environment variables:
+  `${sourceParentDir}/toolchain-cpp/software/gcc-16.2.1/bin/g++`, the same in
+  local work and in the CI (§1.5),
+  `${sourceParentDir}/toolchain-cpp/software/Qt/6.12.0/gcc_64`, ... Not
   `${sourceDir}/../toolchain-cpp`: in a cross build (WebAssembly), Qt does not find
   the host's packages, such as its Linguist tools, through a `QT_HOST_PATH` with
   `..`, and `${sourceParentDir}` gives the same path normalized. With toolchain-cpp
   somewhere else, a `CMakeUserPresets.json` in the project changes the paths.
+- **Self-contained executables for Linux** link the static Qt kit and the native
+  GCC's runtime (`-static-libstdc++ -static-libgcc`): `Qt/6.12.0-static` for
+  x86-64-v2 CPUs, or `Qt/6.12.0-static-x86-64`, with no `-march` and the CPU
+  level note of glibc removed after linking (§1.5), for any x86-64 CPU (§2.4).
 - **Scripts:** the project's scripts take the installation directory from
   `SOFTWARE_DIR`, by default `$ROOT/../toolchain-cpp/software`, `$ROOT` being the
   project's root.
 - **Windows:** `-DCMAKE_TOOLCHAIN_FILE=` with
   `${sourceParentDir}/toolchain-cpp/software/Qt/6.12.0-mingw/lib/cmake/Qt6/qt.toolchain.cmake`
   (which chain-loads `gcc-mingw`'s toolchain file) and `QT_HOST_PATH` with the
-  desktop kit, or `software/gcc-16.2.0-mingw/toolchain.cmake` without Qt; the
+  desktop kit, or `software/gcc-16.2.1-mingw/toolchain.cmake` without Qt; the
   prefixes of the `-mingw` components the project needs in `CMAKE_FIND_ROOT_PATH`
   and `CMAKE_PREFIX_PATH`; and the native `protoc` for the contract. The libraries
-  libpq needs after it are in §2.7.
+  libpq needs after it are in §2.8.
 - **CI (GitHub Actions):** in an `oraclelinux:9` container, the project and
   toolchain-cpp are checked out side by side, toolchain-cpp at the pinned tag,
   after installing git with `dnf`, so that the checkouts are clones. Then `dnf`
-  installs the native compiler, `gcc-toolset-16-gcc-c++`, the same package as in
-  local work, and the system packages of the components the project installs,
-  with `--enablerepo=ol9_codeready_builder` for Ninja. `software/` is cached
-  whole, keyed by the pinned tag and the components; `install.sh` then finds
-  everything installed (§1.3) or installs what is missing. The tag `9` follows
-  the latest Oracle Linux 9, which may bring a later release of GCC 16 (§1.5).
+  installs the release of the toolset whose sources the native compiler is built
+  from, `gcc-toolset-16-gcc-c++-16.2.1-1.2.el9_9` (`GCC_VERSION` and
+  `GCC_SRPM_RELEASE`, §1.7), which Oracle's repository keeps when later ones come,
+  and the system packages of the components the project installs, with
+  `--enablerepo=ol9_codeready_builder` for Ninja. `software/gcc-16.2.1` is a link
+  to the toolset, after checking that its `g++` is that version, so the native
+  compiler is GCC 16.2.1 from the same sources as in local work and nothing builds
+  GCC (§1.5). `software/` is cached, keyed by the pinned tag and the components;
+  `install.sh` then finds everything installed (§1.3) or installs what is
+  missing.
 
 ## 4. Versions
 
-`versions.sh` holds the version of every component, and the major version of the
-native compiler (`GCC_TOOLSET`); each one can be overridden from the environment
+`versions.sh` holds the version of every component, the release of the toolset
+the compilers are built from (`GCC_VERSION`, `GCC_SRPM_RELEASE`) and its major
+version (`GCC_TOOLSET`); each one can be overridden from the environment
 (`QT_VERSION=6.12.0 ./install.sh qt`). The repository's own version is in
 `VERSION`, with SemVer read from the point of view of a project:
 
 - **MAJOR:** the project must change its presets or scripts, because a component
-  or a prefix changes its name (a new GCC or Qt release), or the native compiler
-  its path (a new `gcc-toolset`);
+  or a prefix changes its name (a new GCC or Qt release, a new `gcc-toolset`), or
+  its CI must install another release of the toolset;
 - **MINOR:** new components or options, the existing ones untouched;
 - **PATCH:** a script is fixed without changing what it installs.
 

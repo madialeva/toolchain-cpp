@@ -7,11 +7,11 @@ El GCC cruzado que genera desde Linux ejecutables de Windows de 64 bits que solo
 ## Requirements
 
 ### Requirement: Compilador cruzado para Windows
-El componente del compilador cruzado SHALL compilar e instalar un compilador de C y C++ que se ejecuta en Linux y genera ejecutables de Windows de 64 bits (x86_64). Lo compila con el compilador nativo del sistema, desde las fuentes oficiales de GCC, binutils y mingw-w64, en las versiones y con las opciones fijadas en el repositorio. MUST ser una release de GCC de la misma versión mayor que el nativo, y lo que instala MUST NOT depender de otro prefijo.
+El componente del compilador cruzado SHALL compilar e instalar un compilador de C y C++ que se ejecuta en Linux y genera ejecutables de Windows de 64 bits (x86_64). Lo compila con el `gcc-toolset` del sistema, desde las fuentes de GCC del compilador nativo y las oficiales de binutils y mingw-w64, en las versiones y con las opciones fijadas en el repositorio. MUST ser la misma versión de GCC que el nativo, de las mismas fuentes, y lo que instala MUST NOT depender de otro prefijo.
 
 #### Scenario: Primera instalación
-- **WHEN** se instala el componente con el compilador nativo del sistema instalado
-- **THEN** el compilador cruzado queda en su prefijo e informa de la versión de GCC del fichero de versiones, de la misma versión mayor que el nativo
+- **WHEN** se instala el componente con el `gcc-toolset` del sistema instalado
+- **THEN** el compilador cruzado queda en su prefijo e informa de la versión de GCC del fichero de versiones, la misma que el nativo
 
 #### Scenario: Sin dependencias de otros prefijos
 - **WHEN** se listan los run paths de los programas y las librerías compartidas del prefijo del compilador cruzado

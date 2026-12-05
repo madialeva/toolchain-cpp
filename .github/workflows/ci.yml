@@ -1,9 +1,9 @@
 # Checks every push to a development or release branch and every pull request toward
 # one: the version against the branch, the scripts (their syntax and shellcheck, as
 # scripts/check-scripts.sh does locally), and a test installation of quick components
-# in an Oracle Linux 9 container with the system's gcc-toolset, the native compiler of
-# local work and of the projects' CI (docs/toolchain.md). GCC and Qt are never built
-# here.
+# in an Oracle Linux 9 container, with the release of the system's gcc-toolset that
+# the native compiler is built from linked as the native compiler, as in the projects'
+# CI (docs/toolchain.md). GCC and Qt are never built here.
 name: CI
 
 on:
@@ -59,14 +59,30 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      # The native compiler of versions.sh, the system's gcc-toolset, and what the
-      # quick components need; Ninja is only in CodeReady Builder
+      # The release of the system's gcc-toolset whose sources the gcc component builds
+      # (versions.sh), not the latest: Oracle's repository keeps every release. And what
+      # the quick components need; Ninja is only in CodeReady Builder
       - name: Install the system packages
         run: |
           source versions.sh
           dnf install --assumeyes --enablerepo=ol9_codeready_builder \
-              "gcc-toolset-$GCC_TOOLSET-gcc-c++" cmake ninja-build zlib-devel
-          "/opt/rh/gcc-toolset-$GCC_TOOLSET/root/usr/bin/g++" --version | head -n 1
+              "gcc-toolset-$GCC_TOOLSET-gcc-c++-$GCC_VERSION-$GCC_SRPM_RELEASE" \
+              cmake ninja-build zlib-devel
+
+      # As in the projects' CI: the gcc component takes a link to a GCC of its version
+      # as installed, so nothing builds GCC here
+      - name: Link the toolset's GCC as the native compiler
+        run: |
+          source versions.sh
+          toolset="/opt/rh/gcc-toolset-$GCC_TOOLSET/root/usr"
+          actual="$("$toolset/bin/g++" -dumpfullversion)"
+          if [[ "$actual" != "$GCC_VERSION" ]]; then
+              echo "::error::gcc-toolset-$GCC_TOOLSET has GCC $actual, not $GCC_VERSION of versions.sh"
+              exit 1
+          fi
+          mkdir -p software
+          ln -sfn "$toolset" "software/gcc-$GCC_VERSION"
+          echo "GCC $actual of gcc-toolset-$GCC_TOOLSET, as versions.sh"
 
       # install.sh, the components it needs, the stamp, checked downloads (a release's
       # checksums, a git tag) and the native compiler, in a couple of minutes

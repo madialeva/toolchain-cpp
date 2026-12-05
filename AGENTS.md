@@ -3,11 +3,13 @@
 ## Project
 
 toolchain-cpp builds, without root, the toolchain of the maintainer's C++
-projects (guita, gambasse and the next ones), all on GCC 16.2, with the system's
-GCC 16 (`gcc-toolset-16`) as the native compiler:
+projects (guita, gambasse and the next ones), all on GCC 16.2.1:
 
-- a GCC cross compiler for 64-bit Windows;
-- the Qt 6.12 kits: desktop, WebAssembly with emsdk, and static for Linux;
+- the native GCC, for the x86-64 baseline, and a GCC cross compiler for 64-bit
+  Windows, both built with the system's GCC 16 (`gcc-toolset-16`) from its own
+  sources;
+- the Qt 6.12 kits: desktop, WebAssembly with emsdk, and static for Linux, for
+  x86-64-v2 and for any x86-64 CPU;
 - the libraries the projects link.
 
 Each piece is a component, installed by name with `./install.sh`, and
@@ -30,24 +32,29 @@ Principles that every change must keep:
   installed: every feature that would follow them is set.
 - Every download is checked before anything is built or removed:
   - with its signature, against the keyring of its project, or against a key
-    pinned by its fingerprint and required in gpgv's `VALIDSIG`;
+    pinned by its fingerprint and required in gpgv's `VALIDSIG` (or, for the
+    GCC source package, in `rpmkeys --checksig`);
   - without a signature, with the SHA-256 its server publishes;
   - from git, with the tag of the version in the official repository.
 - Installing is idempotent. A component stamps each of its prefixes as its
   last step (`lib/common.sh`): a stamped prefix is never touched again, and an
   unstamped one is removed and installed from the start.
-- The component names and prefixes, and the path of the native compiler, are
-  the contract with the projects, whose presets name them: changing one is a
-  MAJOR version (`VERSION`).
+- The component names and prefixes, and the release of the toolset the
+  projects' CI installs, are the contract with the projects, whose presets and
+  CI name them: changing one is a MAJOR version (`VERSION`).
 - Components are generic and serve every project. What only one project does
   with them (building its executable, checking it) stays in that project. A
   component's module list and options are the union of what the projects
   need.
-- The native GCC is the system's `gcc-toolset-16`, never built here: the
-  components use it by its path, without enabling it, and check it before
-  downloading anything. What it builds needs only the system's `libstdc++`, with
-  no run path. The C++ libraries are built in C++26, the projects' standard, so
-  that abseil and the projects agree on the `std` types it aliases.
+- One GCC: the native compiler is the `gcc` component, built here for the x86-64
+  baseline from the source package of the system's `gcc-toolset-16`, at the
+  release `versions.sh` pins; `gcc-mingw` comes from the same sources. The
+  toolset only builds them, by its path, without enabling it, checked before
+  downloading anything; in the projects' CI, that release of the toolset is the
+  native compiler, linked as `software/gcc-16.2.1`. What the native GCC builds
+  gets a run path to its `libstdc++`. The C++ libraries are built in C++26, the
+  projects' standard, so that abseil and the projects agree on the `std` types
+  it aliases.
 - Do not introduce new components or dependencies without an approved
   OpenSpec change.
 
@@ -67,7 +74,8 @@ openspec/             specs and changes, versioned and public
 ```
 
 `software/` holds the sources in `src/` and one prefix per component and
-version (`gcc-16.2.0-mingw`, `Qt/6.12.0/gcc_64`, `Qt/6.12.0-static`, ...).
+version (`gcc-16.2.1`, `gcc-16.2.1-mingw`, `Qt/6.12.0/gcc_64`,
+`Qt/6.12.0-static`, ...).
 
 Built results carry absolute paths, such as `.la` files. Never
 move the repository after building, and never run `git clean -xdf` in it: it
@@ -89,7 +97,8 @@ needs first.
 - The CI (`.github/workflows/ci.yml`) runs the quick checks on every push and
   pull request: the version against the branch, the scripts (their syntax and
   shellcheck), and a test installation of quick components in an
-  `oraclelinux:9` container with the system's `gcc-toolset-16`.
+  `oraclelinux:9` container with the pinned release of `gcc-toolset-16` linked
+  as the native compiler.
 - `scripts/check-scripts.sh` runs the CI's check of the scripts locally, with
   the shellcheck version it pins; run it before every commit that touches a
   script. A shellcheck finding is fixed; if it must stay, it is silenced on its
@@ -136,10 +145,10 @@ Text uses LF.
 - The repository lives next to the projects that use it (`~/src/toolchain-cpp`
   beside `~/src/guita` and `~/src/gambasse`).
 - System packages:
-  - the native compiler, `gcc-toolset-16-gcc-c++` (GCC 16 with binutils 2.46,
-    in AppStream since Oracle Linux 9.9);
-  - make, m4, bzip2, xz, curl, git, gpgv, CMake ≥ 3.25, Ninja, and python3
-    with venv;
+  - `gcc-toolset-16-gcc-c++` (GCC 16 with binutils 2.46, in AppStream since
+    Oracle Linux 9.9), which builds the native and the cross compiler;
+  - make, m4, bzip2, xz, curl, git, gpg, gpgv, rpm2cpio, cpio, patch,
+    CMake ≥ 3.25, Ninja, and python3 with venv;
   - for the components that need them: uv (`qt-wasm`), zlib (`cpp-httplib`),
     libpq (`libpqxx`), and the X11, xcb and OpenSSL development packages that
     `docs/toolchain.md` lists for `qt-static` and `libpq-static`.
