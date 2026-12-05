@@ -66,8 +66,8 @@
 
 ## 4. Verificación
 
-- [ ] 4.1 El usuario sube la rama, y el CI pasa con la instalación de prueba en `oraclelinux:9`.
-- [ ] 4.2 El usuario revisa el cambio y da el visto bueno.
+- [x] 4.1 El usuario sube la rama, y el CI pasa con la instalación de prueba en `oraclelinux:9`.
+- [x] 4.2 El usuario revisa el cambio y da el visto bueno.
 
 ## Workflow follow-up
 
