@@ -614,9 +614,11 @@ minutes, most of it abseil; the five prefixes take 61 MB.
   `--enablerepo=ol9_codeready_builder` for Ninja. `software/gcc-16.2.1` is a link
   to the toolset, after checking that its `g++` is that version, so the native
   compiler is GCC 16.2.1 from the same sources as in local work and nothing builds
-  GCC (§1.5). `software/` is cached, keyed by the pinned tag and the components;
-  `install.sh` then finds everything installed (§1.3) or installs what is
-  missing.
+  GCC (§1.5). It is still the toolset (§1.6): it builds for x86-64-v2 by default,
+  and it lacks `libstdc++exp.a`, so code that uses `std::stacktrace` or C++26
+  contracts links in local work but not in the CI. `software/` is cached, keyed by
+  the pinned tag and the components; `install.sh` then finds everything installed
+  (§1.3) or installs what is missing.
 
 ## 4. Versions
 

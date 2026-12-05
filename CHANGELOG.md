@@ -38,7 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   image: it installs the release of `gcc-toolset-16` that `gcc` is built from,
   `gcc-toolset-16-gcc-c++-16.2.1-1.2.el9_9`, and links `software/gcc-16.2.1` to it,
   so it builds no GCC and has the same release of GCC as local work. The README
-  shows the steps.
+  shows the steps. The toolset lacks `libstdc++exp.a`: `std::stacktrace` and C++26
+  contracts link in local work but not in the CI.
 - Everything in an existing `software/` was built with GCC 16.2.0: to move it to
   this version, remove its prefixes (`src/` can stay) and install the components
   again. No component installs `gcc-16.2.0` or `gcc-16.2.0-mingw` any more: remove
