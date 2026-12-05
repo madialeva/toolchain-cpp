@@ -455,11 +455,12 @@ minutes, most of it abseil; the five prefixes take 61 MB.
 
 - **Where:** toolchain-cpp is cloned next to the project (`~/src/toolchain-cpp`
   beside `~/src/guita`), at the tag of the version the project pins, and installs
-  the components the project lists in its documentation and its CI.
-- **Presets:** the project's CMake presets name the prefixes from the project's
-  parent directory, with no environment variables:
-  `${sourceParentDir}/toolchain-cpp/software/gcc-16.2.0/bin/g++`,
-  `${sourceParentDir}/toolchain-cpp/software/Qt/6.12.0/gcc_64`, ... Not
+  the components the project lists in its documentation and its CI, on a system
+  with the native compiler (§1.5).
+- **Presets:** the project's CMake presets name the native compiler by its path,
+  `/opt/rh/gcc-toolset-16/root/usr/bin/g++`, the same in local work and in the
+  CI, and the prefixes from the project's parent directory, with no environment
+  variables: `${sourceParentDir}/toolchain-cpp/software/Qt/6.12.0/gcc_64`, ... Not
   `${sourceDir}/../toolchain-cpp`: in a cross build (WebAssembly), Qt does not find
   the host's packages, such as its Linguist tools, through a `QT_HOST_PATH` with
   `..`, and `${sourceParentDir}` gives the same path normalized. With toolchain-cpp
@@ -474,13 +475,15 @@ minutes, most of it abseil; the five prefixes take 61 MB.
   prefixes of the `-mingw` components the project needs in `CMAKE_FIND_ROOT_PATH`
   and `CMAKE_PREFIX_PATH`; and the native `protoc` for the contract. The libraries
   libpq needs after it are in §2.7.
-- **CI (GitHub Actions):** inside the official GCC image (`gcc:16.2.0-trixie`),
-  the project and toolchain-cpp are checked out side by side, toolchain-cpp at the
-  pinned tag. `software/gcc-16.2.0` is a link to the image's GCC (`/usr/local`),
-  which the `gcc` component takes as installed (§1.3), so the job never builds
-  GCC. `software/` is cached without that link, keyed by the pinned tag and the
-  components; `install.sh` then finds everything installed (§1.3) or installs what
-  is missing.
+- **CI (GitHub Actions):** in an `oraclelinux:9` container, the project and
+  toolchain-cpp are checked out side by side, toolchain-cpp at the pinned tag,
+  after installing git with `dnf`, so that the checkouts are clones. Then `dnf`
+  installs the native compiler, `gcc-toolset-16-gcc-c++`, the same package as in
+  local work, and the system packages of the components the project installs,
+  with `--enablerepo=ol9_codeready_builder` for Ninja. `software/` is cached
+  whole, keyed by the pinned tag and the components; `install.sh` then finds
+  everything installed (§1.3) or installs what is missing. The tag `9` follows
+  the latest Oracle Linux 9, which may bring a later release of GCC 16 (§1.5).
 
 ## 4. Versions
 

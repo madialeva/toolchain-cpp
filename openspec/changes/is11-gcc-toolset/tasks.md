@@ -35,16 +35,16 @@
 
 ## 2. El CI en Oracle Linux 9 y el uso desde los proyectos
 
-- [ ] 2.1 Pasar el trabajo `install` de `.github/workflows/ci.yml` a `container: oraclelinux:9` (decisión 6): `dnf install` de git, el checkout, los paquetes con `GCC_TOOLSET` de `versions.sh` y CodeReady Builder, y la instalación con su segunda ejecución. Quitar los pasos de la imagen de GCC y actualizar el comentario de cabecera. Verificar:
+- [x] 2.1 Pasar el trabajo `install` de `.github/workflows/ci.yml` a `container: oraclelinux:9` (decisión 6): `dnf install` de git, el checkout, los paquetes con `GCC_TOOLSET` de `versions.sh` y CodeReady Builder, y la instalación con su segunda ejecución. Quitar los pasos de la imagen de GCC y actualizar el comentario de cabecera. Verificar:
   - que el YAML es válido;
   - que los mismos pasos, ejecutados en local con Docker en `oraclelinux:9` sobre una copia del repositorio, instalan `cpp-httplib` y `buf`, y que la segunda ejecución no instala nada.
-- [ ] 2.2 Documentar el uso desde un proyecto en el README y en `docs/toolchain.md` §3 (decisión 6), con el CHANGELOG:
+- [x] 2.2 Documentar el uso desde un proyecto en el README y en `docs/toolchain.md` §3 (decisión 6), con el CHANGELOG:
   - presets con `/opt/rh/gcc-toolset-16/root/usr/bin/g++`;
   - el CI en `oraclelinux:9` con `dnf install` del toolset y de los paquetes de los componentes;
   - la caché de `software/` sin excluir nada.
 
   Verificar:
-  - que el ejemplo de CI usa los mismos paquetes y repositorios que el paso probado en 2.1;
+  - que el ejemplo de CI del README, ejecutado en local con Docker en `oraclelinux:9` (`dnf install`, repositorio de CodeReady Builder e `install.sh`), instala sus componentes;
   - que la ruta del compilador de los presets existe en la máquina de desarrollo.
 
 ## 3. Regenerar todo el software

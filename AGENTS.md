@@ -88,8 +88,8 @@ needs first.
     already built, removed afterwards.
 - The CI (`.github/workflows/ci.yml`) runs the quick checks on every push and
   pull request: the version against the branch, the scripts (their syntax and
-  shellcheck), and a test installation of quick components in the official GCC
-  image.
+  shellcheck), and a test installation of quick components in an
+  `oraclelinux:9` container with the system's `gcc-toolset-16`.
 - `scripts/check-scripts.sh` runs the CI's check of the scripts locally, with
   the shellcheck version it pins; run it before every commit that touches a
   script. A shellcheck finding is fixed; if it must stay, it is silenced on its
@@ -147,7 +147,7 @@ Text uses LF.
 - shellcheck need not be installed: `scripts/check-scripts.sh` downloads the
   version it pins when the one in the PATH is another (EL9's EPEL has 0.10.0,
   still useful in an editor, which reads the same `.shellcheckrc`).
-- Docker, to try the CI's steps in its image locally.
+- Docker, to try the CI's steps in `oraclelinux:9` locally.
 
 ## Working preferences
 

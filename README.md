@@ -59,22 +59,24 @@ and do not run `git clean -xdf` in it, which would remove everything built.
 
 ## Using it from a project
 
-Clone toolchain-cpp next to the project, at the version the project pins, and
-install the components the project lists:
+Install the native compiler, clone toolchain-cpp next to the project, at the
+version the project pins, and install the components the project lists:
 
 ```sh
-git clone --branch v0.1.0 https://github.com/madialeva/toolchain-cpp.git ~/src/toolchain-cpp
-~/src/toolchain-cpp/install.sh gcc qt libpqxx cpp-httplib protobuf buf
+sudo dnf install gcc-toolset-16-gcc-c++
+git clone --branch v0.3.0 https://github.com/madialeva/toolchain-cpp.git ~/src/toolchain-cpp
+~/src/toolchain-cpp/install.sh qt libpqxx cpp-httplib protobuf buf
 ```
 
-The project's CMake presets name the components from the project's parent
-directory, `${sourceParentDir}`, with no environment variables:
+The project's CMake presets name the native compiler by its path, and the
+components from the project's parent directory, `${sourceParentDir}`, with no
+environment variables:
 
 ```json
 {
   "name": "native",
   "cacheVariables": {
-    "CMAKE_CXX_COMPILER": "${sourceParentDir}/toolchain-cpp/software/gcc-16.2.0/bin/g++",
+    "CMAKE_CXX_COMPILER": "/opt/rh/gcc-toolset-16/root/usr/bin/g++",
     "CMAKE_PREFIX_PATH": "${sourceParentDir}/toolchain-cpp/software/Qt/6.12.0/gcc_64;${sourceParentDir}/toolchain-cpp/software/protobuf-36.2"
   }
 }
@@ -82,36 +84,39 @@ directory, `${sourceParentDir}`, with no environment variables:
 
 Not `${sourceDir}/..`: Qt does not find the host's packages (such as its
 Linguist tools) through a path with `..` in a cross build. With toolchain-cpp
-somewhere else, a `CMakeUserPresets.json` in the project changes those paths. The project's scripts take the installation directory from
-a variable with the same default:
+somewhere else, a `CMakeUserPresets.json` in the project changes those paths.
+The project's scripts take the installation directory from a variable with the
+same default:
 
 ```sh
 SOFTWARE_DIR="${SOFTWARE_DIR:-$ROOT/../toolchain-cpp/software}"
 ```
 
-In GitHub Actions, the project and toolchain-cpp are checked out side by side,
-inside the official GCC image: the `gcc` component takes a link to the image's
-GCC as installed, so the job does not build GCC, and `software/` is cached by the
-pinned version and the components:
+In GitHub Actions, the project and toolchain-cpp are checked out side by side in
+an `oraclelinux:9` container, with the same native compiler as in local work and
+the system packages of the components, installed with `dnf` (Ninja is in
+CodeReady Builder). `software/` is cached by the pinned version and the
+components:
 
 ```yaml
-container: gcc:16.2.0-trixie
+container: oraclelinux:9
 steps:
+  - run: dnf install --assumeyes git
   - uses: actions/checkout@v7
     with:
       path: project
   - uses: actions/checkout@v7
     with:
       repository: madialeva/toolchain-cpp
-      ref: v0.1.0
+      ref: v0.3.0
       path: toolchain-cpp
-  - run: mkdir -p toolchain-cpp/software && ln -sfn /usr/local toolchain-cpp/software/gcc-16.2.0
+  - run: >-
+      dnf install --assumeyes --enablerepo=ol9_codeready_builder
+      gcc-toolset-16-gcc-c++ cmake ninja-build python3 libpq-devel zlib-devel
   - uses: actions/cache@v6
     with:
-      path: |
-        toolchain-cpp/software
-        !toolchain-cpp/software/gcc-16.2.0
-      key: toolchain-cpp-v0.1.0-qt-libpqxx-cpp-httplib-protobuf-buf
+      path: toolchain-cpp/software
+      key: toolchain-cpp-v0.3.0-qt-libpqxx-cpp-httplib-protobuf-buf
   - run: toolchain-cpp/install.sh qt libpqxx cpp-httplib protobuf buf
 ```
 

@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that build with it use it by its path, without enabling the toolset, and fail
   before downloading anything if it is missing, naming the package. A project's
   presets name `/opt/rh/gcc-toolset-16/root/usr/bin/g++`.
+- A project's CI runs in an `oraclelinux:9` container with `gcc-toolset-16`
+  installed with `dnf`, the same compiler as in local work, instead of the
+  official GCC image with a link to its compiler. The README shows the steps.
 - What the native compiler builds (`protoc`, the static Qt's tools, a project's
   executables) needs only the system's `libstdc++`, with no run path. It is built
   for x86-64-v2, the baseline of EL9. The toolset has no `libstdc++exp.a`, so
