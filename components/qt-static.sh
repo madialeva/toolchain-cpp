@@ -14,7 +14,7 @@
 # copies of the libraries that not every desktop has (SQLite among them), and the
 # system's of those that every desktop has (zlib, freetype with fontconfig, OpenGL,
 # X11). OpenSSL and D-Bus are loaded at run time. The Qt tools that run during a build
-# (moc, qmlcachegen, lrelease, ...) get a run path to the native GCC's libstdc++.
+# (moc, qmlcachegen, lrelease, ...) need only the system's libstdc++, with no run path.
 #
 # Every tarball is checked against the SHA-256 published by download.qt.io before
 # anything is built or removed; the tarballs and sources stay in $SOFTWARE_DIR/src.
@@ -96,8 +96,8 @@ is_installed() {
 install() {
     local qt_src qt_url module tarball src build cmake_args
     use_native_gcc
-    cmake_args=(-DCMAKE_C_COMPILER="$GCC_DIR/bin/gcc" -DCMAKE_CXX_COMPILER="$GCC_DIR/bin/g++"
-        -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath,$LIBSTDCXX_DIR")
+    cmake_args=(-DCMAKE_C_COMPILER="$NATIVE_GCC_DIR/bin/gcc"
+        -DCMAKE_CXX_COMPILER="$NATIVE_GCC_DIR/bin/g++")
 
     if [[ -d "$QT_PREFIX" ]]; then
         say "the static Qt kit in $QT_PREFIX is incomplete: it is built again whole"

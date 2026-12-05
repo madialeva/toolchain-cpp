@@ -3,7 +3,7 @@
 # abseil (a submodule, installed next to it), in $SOFTWARE_DIR/protobuf-$PROTOBUF_VERSION
 # (docs/toolchain.md, "Libraries"): static and PIC, built with the native GCC in C++26,
 # so that abseil and the projects agree on the std types abseil aliases (string_view,
-# optional, ...). protoc gets a run path to that GCC's libstdc++.
+# optional, ...). protoc needs only the system's libstdc++, with no run path.
 #
 # System requirements: CMake 3.25+, Ninja and git.
 set -euo pipefail

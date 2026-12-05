@@ -23,7 +23,7 @@ PREFIXES=("$LIBPQ_PREFIX")
 
 install() {
     local url tarball src build dir
-    require gcc
+    use_native_gcc
 
     url="https://ftp.postgresql.org/pub/source/v$POSTGRESQL_VERSION/postgresql-$POSTGRESQL_VERSION.tar.bz2"
     tarball="$SRC/postgresql-$POSTGRESQL_VERSION.tar.bz2"
@@ -37,7 +37,7 @@ install() {
     mkdir -p "$build"
     (
         cd "$build"
-        "$src/configure" --prefix="$LIBPQ_PREFIX" CC="$GCC_DIR/bin/gcc" \
+        "$src/configure" --prefix="$LIBPQ_PREFIX" CC="$NATIVE_GCC_DIR/bin/gcc" \
             --with-ssl=openssl --without-icu --without-readline --without-zlib
         for dir in src/include src/common src/port src/interfaces/libpq src/bin/pg_config; do
             make -C "$dir" -j"$(nproc)" install
