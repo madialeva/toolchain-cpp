@@ -10,7 +10,6 @@ source "$TOOLCHAIN_ROOT/versions.sh"
 # git): the downloads and sources in src/, and each component in prefixes of its own
 SOFTWARE_DIR="${SOFTWARE_DIR:-$TOOLCHAIN_ROOT/software}"
 SRC="$SOFTWARE_DIR/src"
-GCC_DIR="$SOFTWARE_DIR/gcc-$GCC_VERSION"
 
 # The stamp a component writes in each of its prefixes as the last step of installing
 STAMP=.toolchain-cpp-installed
@@ -77,22 +76,24 @@ component_usage() {
 
 # ---- The native compiler -----------------------------------------------------------
 
-# gcc_installed: the native compiler is installed, or its prefix is a link to a GCC of
-# the same version (the official GCC image's, in the CI of the projects)
-gcc_installed() {
-    if [[ -L "$GCC_DIR" ]]; then
-        [[ -x "$GCC_DIR/bin/g++" && "$("$GCC_DIR/bin/g++" -dumpfullversion)" == "$GCC_VERSION" ]]
-    else
-        installed "$GCC_DIR"
-    fi
-}
+# The native compiler is the system's gcc-toolset of the major version GCC_TOOLSET, which
+# is not a component: it is used by its path, without enabling the toolset, and its
+# driver finds its own binutils. Its libstdc++ is the system's plus a static part with
+# what is newer, so what it builds needs no run path (docs/toolchain.md, "The native
+# compiler")
+NATIVE_GCC_DIR="/opt/rh/gcc-toolset-$GCC_TOOLSET/root/usr"
 
-# use_native_gcc: for the components built with the native compiler. Its libstdc++ is
-# newer than the system's, so the executables they install get a run path to its
-# directory (LIBSTDCXX_DIR)
+# use_native_gcc: for the components built with the native compiler, before anything is
+# downloaded. Fails, naming the package to install, unless the toolset is there with a
+# GCC of its major version
 use_native_gcc() {
-    require gcc
-    LIBSTDCXX_DIR="$(dirname "$(readlink -f "$("$GCC_DIR/bin/g++" -print-file-name=libstdc++.so)")")"
+    local gcc_version=""
+    if [[ -x "$NATIVE_GCC_DIR/bin/gcc" && -x "$NATIVE_GCC_DIR/bin/g++" ]]; then
+        gcc_version="$("$NATIVE_GCC_DIR/bin/g++" -dumpfullversion)" || gcc_version=""
+    fi
+    [[ "${gcc_version%%.*}" == "$GCC_TOOLSET" ]] ||
+        die "the native compiler, GCC $GCC_TOOLSET of the system's gcc-toolset-$GCC_TOOLSET, is not" \
+            "in $NATIVE_GCC_DIR: install it as root with dnf install gcc-toolset-$GCC_TOOLSET-gcc-c++"
 }
 
 # cmake_native <source> <build> <prefix> [cmake options...]: configures, builds and
@@ -104,8 +105,8 @@ cmake_native() {
     rm -rf "$build"
     cmake -S "$source" -B "$build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" \
-        -DCMAKE_C_COMPILER="$GCC_DIR/bin/gcc" -DCMAKE_CXX_COMPILER="$GCC_DIR/bin/g++" \
-        -DCMAKE_CXX_STANDARD=26 -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath,$LIBSTDCXX_DIR" "$@"
+        -DCMAKE_C_COMPILER="$NATIVE_GCC_DIR/bin/gcc" -DCMAKE_CXX_COMPILER="$NATIVE_GCC_DIR/bin/g++" \
+        -DCMAKE_CXX_STANDARD=26 "$@"
     cmake --build "$build" -j"$(nproc)"
     cmake --install "$build"
     rm -rf "$build"

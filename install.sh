@@ -8,25 +8,26 @@
 #
 # Everything goes to $SOFTWARE_DIR, by default software/ in this repository. A
 # component can also be installed alone with its own script, components/<name>.sh,
-# which fails if a component it needs is missing.
+# which fails if a component it needs is missing. The native compiler is not a
+# component: it is the system's gcc-toolset, which the components that build with it
+# check before downloading anything.
 set -euo pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname "$0")/lib/common.sh"
 
 # The components, in the order they are installed
-COMPONENTS=(gcc gcc-mingw qt qt-wasm qt-static qt-mingw libpq-static openssl-mingw libpq-mingw
+COMPONENTS=(gcc-mingw qt qt-wasm qt-static qt-mingw libpq-static openssl-mingw libpq-mingw
     libpqxx libpqxx-mingw cpp-httplib cpp-httplib-mingw protobuf protobuf-wasm protobuf-mingw
     buf)
 # The components each one needs
 declare -A NEEDS=(
-    [gcc-mingw]=gcc [qt-wasm]=qt [qt-static]=gcc [libpq-static]=gcc [libpqxx]=gcc
-    [cpp-httplib]=gcc [protobuf]=gcc [protobuf-wasm]=qt-wasm
+    [qt-wasm]=qt [protobuf-wasm]=qt-wasm
     [qt-mingw]="gcc-mingw qt" [openssl-mingw]=gcc-mingw [libpq-mingw]=openssl-mingw
     [libpqxx-mingw]=libpq-mingw [cpp-httplib-mingw]=gcc-mingw [protobuf-mingw]=gcc-mingw
 )
 # The version each one installs
 declare -A VERSIONS=(
-    [gcc]=$GCC_VERSION [gcc-mingw]=$GCC_VERSION [qt]=$QT_VERSION [qt-wasm]=$QT_VERSION
+    [gcc-mingw]=$GCC_VERSION [qt]=$QT_VERSION [qt-wasm]=$QT_VERSION
     [qt-static]=$QT_VERSION [libpq-static]=$POSTGRESQL_VERSION [libpqxx]=$LIBPQXX_VERSION
     [cpp-httplib]=$HTTPLIB_VERSION [protobuf]=$PROTOBUF_VERSION
     [protobuf-wasm]=$PROTOBUF_VERSION [buf]=$BUF_VERSION

@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The native compiler is the system's GCC 16, `gcc-toolset-16` of Enterprise
+  Linux 9 (GCC 16.2.1 on Oracle Linux 9.9), instead of a GCC built from the GNU
+  sources: install it with `dnf install gcc-toolset-16-gcc-c++`. The components
+  that build with it use it by its path, without enabling the toolset, and fail
+  before downloading anything if it is missing, naming the package. A project's
+  presets name `/opt/rh/gcc-toolset-16/root/usr/bin/g++`.
+- A project's CI runs in an `oraclelinux:9` container with `gcc-toolset-16`
+  installed with `dnf`, the same compiler as in local work, instead of the
+  official GCC image with a link to its compiler. The README shows the steps.
+- What the native compiler builds (`protoc`, the static Qt's tools, a project's
+  executables) needs only the system's `libstdc++`, with no run path. It is built
+  for x86-64-v2, the baseline of EL9. The toolset has no `libstdc++exp.a`, so
+  `std::stacktrace` and C++26 contracts do not link.
+- `gcc-mingw` is built with the system's GCC. It is still GCC 16.2.0, in the same
+  prefix, and nothing in it depends on another prefix any more.
+- Everything in an existing `software/` was built with the removed compiler: to
+  move it to this version, remove its prefixes (`src/` can stay) and install the
+  components again.
+
+### Removed
+
+- The `gcc` component and its prefix, `software/gcc-16.2.0`.
+
 ## [0.2.0] - 2026-11-02
 
 Components to build a project for 64-bit Windows from Linux.

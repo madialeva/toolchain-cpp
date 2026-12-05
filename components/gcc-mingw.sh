@@ -5,7 +5,8 @@
 #   - binutils $BINUTILS_VERSION   assembler, linker and the other binary tools
 #   - mingw-w64 $MINGW_VERSION     Windows and C runtime headers, the C runtime (CRT)
 #                                  and winpthreads
-#   - GCC $GCC_VERSION, C and C++  the release of the native compiler, built with it
+#   - GCC $GCC_VERSION, C and C++  a GNU release of the native compiler's major
+#                                  version, built with the native compiler
 #
 # The target is fixed: Windows 10 or later (the minimum of Qt 6.12) with the Universal
 # C Runtime (UCRT), SEH exceptions, POSIX threads on winpthreads and GCC's native
@@ -40,9 +41,9 @@
 #   components/gcc-mingw.sh --check <executable>  only check the DLLs and the TLS of
 #                                                 <executable>
 #
-# System requirements: those of the gcc component, and about 9 GB of free disk for the
-# build trees, removed at the end. It takes about a quarter of an hour with 12 cores;
-# the compiler takes 0.5 GB.
+# System requirements: the native compiler (the system's gcc-toolset), make, m4, bzip2,
+# xz, curl, gpgv, and about 7 GB of free disk for the build trees, removed at the end.
+# It takes about a quarter of an hour with 12 cores; the compiler takes 0.5 GB.
 set -euo pipefail
 # shellcheck source=../lib/common.sh
 source "$(dirname "$0")/../lib/common.sh"
@@ -216,7 +217,7 @@ check_compiler() {
 
 install() {
     local gcc_tarball binutils_tarball mingw_tarball mingw_keyring work mingw_src build_cc tarball
-    require gcc
+    use_native_gcc
 
     # The sources, checked before anything is built or removed
     gcc_tarball="$SRC/gcc-$GCC_VERSION.tar.xz"
@@ -237,8 +238,8 @@ install() {
     # configure scripts of mingw-w64 would take them
     unset CC CXX CPP CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
 
-    # The source and build trees, apart from those of the gcc component. GMP, MPFR, MPC
-    # and ISL are built in the GCC source tree, as in the native compiler
+    # The source and build trees, in a work directory of their own. GMP, MPFR, MPC and
+    # ISL are built in the GCC source tree: no -devel packages needed
     work="$SRC/gcc-$GCC_VERSION-mingw-build"
     rm -rf "$work"
     mkdir -p "$work"
@@ -254,7 +255,7 @@ install() {
     # The cross tools are found by name (x86_64-w64-mingw32-gcc, ...), and the system may
     # have others of an older release
     export PATH="$PREFIX/bin:$PATH"
-    build_cc=(CC="$GCC_DIR/bin/gcc" CXX="$GCC_DIR/bin/g++")
+    build_cc=(CC="$NATIVE_GCC_DIR/bin/gcc" CXX="$NATIVE_GCC_DIR/bin/g++")
 
     # 1. binutils
     mkdir build-binutils

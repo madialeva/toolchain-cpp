@@ -2,7 +2,7 @@
 
 ## Purpose
 
-El CI del propio repositorio y la comprobación de sus scripts: la versión contra la rama, la sintaxis y shellcheck de los scripts, igual en local que en el CI, y una instalación de prueba en la imagen oficial de GCC.
+El CI del propio repositorio y la comprobación de sus scripts: la versión contra la rama, la sintaxis y shellcheck de los scripts, igual en local que en el CI, y una instalación de prueba en Oracle Linux 9 con el compilador nativo del sistema.
 
 ## Requirements
 
@@ -10,12 +10,12 @@ El CI del propio repositorio y la comprobación de sus scripts: la versión cont
 Cada push a una rama `develop/**` o `release/**`, y cada pull request hacia una de ellas, SHALL ejecutar el CI del repositorio en GitHub Actions. El CI MUST:
 - comprobar que la versión del repositorio coincide con la de la rama;
 - comprobar todos los scripts con la comprobación de los scripts del repositorio: su sintaxis y shellcheck;
-- instalar desde cero componentes rápidos, con el GCC de la imagen oficial de GCC.
+- instalar desde cero componentes rápidos en Oracle Linux 9, con el compilador nativo de local.
 
 MUST NOT compilar GCC ni Qt.
 
 #### Scenario: Versión que no coincide
-- **WHEN** se hace push a `develop/v0.2.0` con la versión `0.1.0` en el repositorio
+- **WHEN** se hace push a `develop/v0.3.0` con la versión `0.2.0` en el repositorio
 - **THEN** el CI falla e indica las dos versiones
 
 #### Scenario: Error de sintaxis
@@ -28,7 +28,7 @@ MUST NOT compilar GCC ni Qt.
 
 #### Scenario: Instalación de prueba
 - **WHEN** el CI se ejecuta sobre un cambio correcto
-- **THEN** instala los componentes de prueba con el GCC de la imagen enlazado como compilador nativo, y termina sin errores
+- **THEN** instala en el contenedor de Oracle Linux 9 los paquetes del sistema, entre ellos el `gcc-toolset` del compilador nativo, instala con él los componentes de prueba y termina sin errores
 
 ### Requirement: Comprobación de los scripts
 El repositorio SHALL tener una comprobación de los scripts que se ejecute igual en local y en el CI. MUST abarcar `install.sh`, `versions.sh` y todos los scripts de `lib/`, `components/` y `scripts/`, incluidos los que se añadan. MUST comprobar su sintaxis de bash y pasarlos por shellcheck con todas sus comprobaciones por defecto, incluidas las de estilo, siguiendo los ficheros que cargan con `source`. MUST usar una versión de shellcheck fijada en el repositorio. Si la del sistema es otra o no hay ninguna, MUST descargar la versión fijada, comprobarla contra su suma fijada antes de usarla, y no instalar nada fuera del directorio de instalación del repositorio. MUST fallar si algún script tiene un error o un aviso, nombrando el script, la línea y el código del aviso. Un aviso que no se corrige MUST silenciarse en su línea, con el motivo escrito al lado.

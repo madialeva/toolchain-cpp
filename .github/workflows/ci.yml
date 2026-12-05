@@ -1,8 +1,9 @@
 # Checks every push to a development or release branch and every pull request toward
 # one: the version against the branch, the scripts (their syntax and shellcheck, as
 # scripts/check-scripts.sh does locally), and a test installation of quick components
-# inside the official image of the native GCC, the one the projects' CI runs in
-# (docs/toolchain.md). GCC and Qt are never built here.
+# in an Oracle Linux 9 container with the system's gcc-toolset, the native compiler of
+# local work and of the projects' CI (docs/toolchain.md). GCC and Qt are never built
+# here.
 name: CI
 
 on:
@@ -46,38 +47,26 @@ jobs:
   install:
     name: Test installation
     runs-on: ubuntu-24.04
-    container: gcc:16.2.0-trixie
+    container: oraclelinux:9
     timeout-minutes: 30
     defaults:
       run:
         shell: bash
     steps:
+      # Before the checkout, so that it is a git clone
+      - name: Install git
+        run: dnf install --assumeyes git
+
       - uses: actions/checkout@v7
 
-      # So that the native compiler of versions.sh and this image cannot drift apart
-      - name: Check the image's GCC against versions.sh
-        run: |
-          source versions.sh
-          actual="$(g++ -dumpfullversion)"
-          if [[ "$actual" != "$GCC_VERSION" ]]; then
-              echo "::error::The image has GCC $actual, but versions.sh has $GCC_VERSION:" \
-                   "change the image tag and versions.sh together"
-              exit 1
-          fi
-          echo "GCC $actual, as versions.sh"
-
+      # The native compiler of versions.sh, the system's gcc-toolset, and what the
+      # quick components need; Ninja is only in CodeReady Builder
       - name: Install the system packages
         run: |
-          apt-get update
-          apt-get install --yes --no-install-recommends cmake ninja-build zlib1g-dev
-
-      # As in the projects' CI: the gcc component takes a link to a GCC of its version
-      # as installed, so nothing builds GCC here
-      - name: Link the image's GCC as the native compiler
-        run: |
           source versions.sh
-          mkdir -p software
-          ln -sfn /usr/local "software/gcc-$GCC_VERSION"
+          dnf install --assumeyes --enablerepo=ol9_codeready_builder \
+              "gcc-toolset-$GCC_TOOLSET-gcc-c++" cmake ninja-build zlib-devel
+          "/opt/rh/gcc-toolset-$GCC_TOOLSET/root/usr/bin/g++" --version | head -n 1
 
       # install.sh, the components it needs, the stamp, checked downloads (a release's
       # checksums, a git tag) and the native compiler, in a couple of minutes
