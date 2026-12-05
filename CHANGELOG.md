@@ -7,30 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `qt-static-x86-64`: Qt 6.12.0, static, for Linux on any x86-64 CPU, in
+  `software/Qt/6.12.0-static-x86-64`. It is the `qt-static` kit built for the
+  x86-64 baseline, for self-contained executables that must also start on CPUs
+  older than x86-64-v2. Such an executable also removes after linking the note,
+  inherited from EL9's glibc, that it needs x86-64-v2 (`docs/toolchain.md`).
+- `components/gcc.sh --check` checks the installed native compiler: a C++26 test
+  program, with the static and the shared runtime, and no instruction beyond the
+  x86-64 baseline in the static one. The installation ends with the same check.
+
 ### Changed
 
-- The native compiler is the system's GCC 16, `gcc-toolset-16` of Enterprise
-  Linux 9 (GCC 16.2.1 on Oracle Linux 9.9), instead of a GCC built from the GNU
-  sources: install it with `dnf install gcc-toolset-16-gcc-c++`. The components
-  that build with it use it by its path, without enabling the toolset, and fail
-  before downloading anything if it is missing, naming the package. A project's
-  presets name `/opt/rh/gcc-toolset-16/root/usr/bin/g++`.
-- A project's CI runs in an `oraclelinux:9` container with `gcc-toolset-16`
-  installed with `dnf`, the same compiler as in local work, instead of the
-  official GCC image with a link to its compiler. The README shows the steps.
-- What the native compiler builds (`protoc`, the static Qt's tools, a project's
-  executables) needs only the system's `libstdc++`, with no run path. It is built
-  for x86-64-v2, the baseline of EL9. The toolset has no `libstdc++exp.a`, so
-  `std::stacktrace` and C++26 contracts do not link.
-- `gcc-mingw` is built with the system's GCC. It is still GCC 16.2.0, in the same
-  prefix, and nothing in it depends on another prefix any more.
-- Everything in an existing `software/` was built with the removed compiler: to
-  move it to this version, remove its prefixes (`src/` can stay) and install the
-  components again.
-
-### Removed
-
-- The `gcc` component and its prefix, `software/gcc-16.2.0`.
+- `gcc` is GCC 16.2.1, in `software/gcc-16.2.1`: Red Hat's GCC of the system's
+  `gcc-toolset-16`, built from the toolset's source package, which Oracle
+  publishes signed for Oracle Linux 9, instead of GCC 16.2.0 from the GNU
+  sources. The toolset builds it, so install it first as root with
+  `dnf install gcc-toolset-16-gcc-c++`; `gcc` fails before downloading anything
+  without it. A project's presets name `software/gcc-16.2.1/bin/g++`, and its
+  executables still need a run path to its `libstdc++`, or `-static-libstdc++`.
+  Like GCC 16.2.0, it builds for the x86-64 baseline, its static runtime
+  included. It is built without bootstrap, in minutes instead of an hour.
+- `qt-static` is built for x86-64-v2 (`-march=x86-64-v2`): its executables refuse
+  to start on CPUs without SSE4.2 and POPCNT. Use `qt-static-x86-64` for those.
+- `gcc-mingw` is GCC 16.2.1 from the same sources as `gcc`, in
+  `software/gcc-16.2.1-mingw`, built with the system's toolset, and so is its
+  toolchain file, `software/gcc-16.2.1-mingw/toolchain.cmake`.
+- A project's CI runs in an `oraclelinux:9` container instead of the official GCC
+  image: it installs the release of `gcc-toolset-16` that `gcc` is built from,
+  `gcc-toolset-16-gcc-c++-16.2.1-1.2.el9_9`, and links `software/gcc-16.2.1` to it,
+  so it builds no GCC and has the same release of GCC as local work. The README
+  shows the steps.
+- Everything in an existing `software/` was built with GCC 16.2.0: to move it to
+  this version, remove its prefixes (`src/` can stay) and install the components
+  again. No component installs `gcc-16.2.0` or `gcc-16.2.0-mingw` any more: remove
+  them by hand once no project uses them.
 
 ## [0.2.0] - 2026-11-02
 
