@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+GCC 16.2.1 built from the sources of the system's `gcc-toolset-16` for the x86-64
+baseline, a static Qt kit for each CPU level, and the projects' CI on Oracle Linux 9.
+
 ### Added
 
 - `qt-static-x86-64`: Qt 6.12.0, static, for Linux on any x86-64 CPU, in
@@ -114,6 +119,7 @@ First version: the toolchain scripts of guita, as components.
 - Continuous integration on GitHub Actions: the version against the branch, the
   syntax of the scripts, and a test installation in the official GCC image.
 
-[Unreleased]: https://github.com/madialeva/toolchain-cpp/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/madialeva/toolchain-cpp/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/madialeva/toolchain-cpp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/madialeva/toolchain-cpp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/madialeva/toolchain-cpp/releases/tag/v0.1.0
