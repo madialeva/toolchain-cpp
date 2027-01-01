@@ -13,5 +13,5 @@
 
 ## 2. Verificación
 
-- [ ] 2.1 El usuario hace push de la rama y el CI pasa.
-- [ ] 2.2 El usuario revisa el cambio y da el visto bueno.
+- [x] 2.1 El usuario hace push de la rama y el CI pasa.
+- [x] 2.2 El usuario revisa el cambio y da el visto bueno.
