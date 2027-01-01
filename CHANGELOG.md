@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+SQLite as a component: its static library and the `sqlite3` command.
+
 ### Added
 
 - `sqlite`: SQLite 3.55.0, its static library and the `sqlite3` command, in
@@ -127,7 +131,8 @@ First version: the toolchain scripts of guita, as components.
 - Continuous integration on GitHub Actions: the version against the branch, the
   syntax of the scripts, and a test installation in the official GCC image.
 
-[Unreleased]: https://github.com/madialeva/toolchain-cpp/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/madialeva/toolchain-cpp/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/madialeva/toolchain-cpp/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/madialeva/toolchain-cpp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/madialeva/toolchain-cpp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/madialeva/toolchain-cpp/releases/tag/v0.1.0

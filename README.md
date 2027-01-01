@@ -68,7 +68,7 @@ project pins, and install the components the project lists:
 
 ```sh
 sudo dnf install gcc-toolset-16-gcc-c++
-git clone --branch v0.3.0 https://github.com/madialeva/toolchain-cpp.git ~/src/toolchain-cpp
+git clone --branch v0.4.0 https://github.com/madialeva/toolchain-cpp.git ~/src/toolchain-cpp
 ~/src/toolchain-cpp/install.sh gcc qt libpqxx cpp-httplib protobuf buf
 ```
 
@@ -120,7 +120,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       repository: madialeva/toolchain-cpp
-      ref: v0.3.0
+      ref: v0.4.0
       path: toolchain-cpp
   - run: >-
       dnf install --assumeyes --enablerepo=ol9_codeready_builder
@@ -128,7 +128,7 @@ steps:
   - uses: actions/cache@v6
     with:
       path: toolchain-cpp/software
-      key: toolchain-cpp-v0.3.0-qt-libpqxx-cpp-httplib-protobuf-buf
+      key: toolchain-cpp-v0.4.0-qt-libpqxx-cpp-httplib-protobuf-buf
   - run: |
       test "$(/opt/rh/gcc-toolset-16/root/usr/bin/g++ -dumpfullversion)" = 16.2.1
       mkdir -p toolchain-cpp/software
