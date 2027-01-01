@@ -10,6 +10,9 @@
 # installs that same release of the toolset as its compiler. They change together, when
 # a later release of the toolset is to be adopted; the toolset installed locally only
 # builds the compilers, and may be a later release.
+#
+# SQLITE_VERSION, SQLITE_YEAR and SQLITE_SHA3_256 change together. The checksum is pinned
+# because the download page only lists the latest version.
 # shellcheck shell=bash
 
 GCC_TOOLSET="${GCC_TOOLSET:-16}"                       # gcc-toolset-16: builds gcc and gcc-mingw
@@ -23,5 +26,9 @@ POSTGRESQL_VERSION="${POSTGRESQL_VERSION:-18.6}"       # libpq-static, libpq-min
 OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.9}"            # openssl-mingw: the LTS branch
 LIBPQXX_VERSION="${LIBPQXX_VERSION:-8.0.2}"            # libpqxx, libpqxx-mingw
 HTTPLIB_VERSION="${HTTPLIB_VERSION:-0.61.0}"           # cpp-httplib, cpp-httplib-mingw
+SQLITE_VERSION="${SQLITE_VERSION:-3.55.0}"             # sqlite
+SQLITE_YEAR="${SQLITE_YEAR:-2026}"                     # sqlite: the year of its release, in its URL
+# sqlite: the SHA3-256 of its tarball in sqlite.org/download.html
+SQLITE_SHA3_256="${SQLITE_SHA3_256:-21ba795069fe2197759d1622c281c299e1953c6640c327bc5604e2b0a8367a27}"
 PROTOBUF_VERSION="${PROTOBUF_VERSION:-36.2}"           # protobuf, protobuf-wasm, protobuf-mingw
 BUF_VERSION="${BUF_VERSION:-1.74.0}"                   # buf

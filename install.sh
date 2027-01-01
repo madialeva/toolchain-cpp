@@ -17,12 +17,12 @@ source "$(dirname "$0")/lib/common.sh"
 
 # The components, in the order they are installed
 COMPONENTS=(gcc gcc-mingw qt qt-wasm qt-static qt-static-x86-64 qt-mingw libpq-static
-    openssl-mingw libpq-mingw libpqxx libpqxx-mingw cpp-httplib cpp-httplib-mingw protobuf
+    openssl-mingw libpq-mingw libpqxx libpqxx-mingw cpp-httplib cpp-httplib-mingw sqlite protobuf
     protobuf-wasm protobuf-mingw buf)
 # The components each one needs
 declare -A NEEDS=(
     [qt-wasm]=qt [qt-static]=gcc [qt-static-x86-64]=gcc [libpq-static]=gcc [libpqxx]=gcc
-    [cpp-httplib]=gcc [protobuf]=gcc [protobuf-wasm]=qt-wasm
+    [cpp-httplib]=gcc [sqlite]=gcc [protobuf]=gcc [protobuf-wasm]=qt-wasm
     [qt-mingw]="gcc-mingw qt" [openssl-mingw]=gcc-mingw [libpq-mingw]=openssl-mingw
     [libpqxx-mingw]=libpq-mingw [cpp-httplib-mingw]=gcc-mingw [protobuf-mingw]=gcc-mingw
 )
@@ -31,7 +31,7 @@ declare -A VERSIONS=(
     [gcc]=$GCC_VERSION [gcc-mingw]=$GCC_VERSION [qt]=$QT_VERSION [qt-wasm]=$QT_VERSION
     [qt-static]=$QT_VERSION [qt-static-x86-64]=$QT_VERSION
     [libpq-static]=$POSTGRESQL_VERSION [libpqxx]=$LIBPQXX_VERSION
-    [cpp-httplib]=$HTTPLIB_VERSION [protobuf]=$PROTOBUF_VERSION
+    [cpp-httplib]=$HTTPLIB_VERSION [sqlite]=$SQLITE_VERSION [protobuf]=$PROTOBUF_VERSION
     [protobuf-wasm]=$PROTOBUF_VERSION [buf]=$BUF_VERSION
     [qt-mingw]=$QT_VERSION [openssl-mingw]=$OPENSSL_VERSION [libpq-mingw]=$POSTGRESQL_VERSION
     [libpqxx-mingw]=$LIBPQXX_VERSION [cpp-httplib-mingw]=$HTTPLIB_VERSION

@@ -69,6 +69,7 @@ Every download is checked before anything is built or removed (`lib/common.sh`):
 | Signature, against a key pinned by its fingerprint: fetched once from keyserver.ubuntu.com, and gpgv's `VALIDSIG` must name that primary key, so a good signature of another key fails | mingw-w64 (`.sig`), OpenSSL (`.asc`, made by a subkey of OpenSSL's signing key) |
 | The SHA-256 its server publishes (`<url>.sha256`) | Qt's tarballs, PostgreSQL |
 | The checksums of the release | buf |
+| The SHA3-256 of sqlite.org's download page, pinned in `versions.sh`, because that page only lists the latest version | SQLite |
 | A shallow clone of the version's tag from the official repository | libpqxx, cpp-httplib, protobuf (also their `-mingw` builds) |
 | A SHA-256 pinned in the repository, copied from the release | shellcheck (§1.8) |
 
@@ -515,6 +516,20 @@ their version (`software/src/<name>-<version>`), each in its own prefix:
   compression (the development files of zlib). TLS is terminated by a reverse
   proxy, and Brotli and zstd stay off, so that the result does not depend on the
   optional libraries installed.
+- **`sqlite` 3.55.0**, the embedded database: its library, static and PIC, and the
+  `sqlite3` command, to look at the data. It comes from the official tarball, not
+  from git, and is built with two direct compilations instead of its `configure`,
+  which links zlib and readline if they are installed:
+  - both have the options that `configure` sets by default (`SQLITE_THREADSAFE=1`,
+    the mathematical functions and the percentiles), `SQLITE_DQS=0`, so that a
+    misspelled column in double quotes is an error and not a string, `fdatasync`
+    (`HAVE_FDATASYNC`), which confirms a transaction on disk with one write less than
+    `fsync` (270 transactions per second instead of 192 on the development machine),
+    and the thread-safe time functions;
+  - the command has its own copy of SQLite, with the options `configure` adds to it,
+    which the library lacks: `.recover`, for a damaged database, needs one of them;
+  - `find_package(SQLite3)` finds it before the system's with its prefix in
+    `CMAKE_PREFIX_PATH`.
 - **`protobuf` 36.2** with abseil (a submodule, installed next to it): static and
   PIC, with `protoc`, which gets a run path to the native GCC's `libstdc++`
   (§1.5). abseil
@@ -528,8 +543,9 @@ their version (`software/src/<name>-<version>`), each in its own prefix:
 - **`buf` 1.74.0**, the lint and breaking-change checks of Protobuf contracts: the
   release's binary, checked against the release's `sha256.txt`.
 
-They need CMake 3.25+, Ninja and git. Together they take about six minutes with
-12 cores, most of it protobuf and abseil, and their build trees take little disk.
+They need CMake 3.25+, Ninja and git; `sqlite` only needs the `openssl` command.
+Together they take about six minutes with 12 cores, most of it protobuf and abseil,
+and their build trees take little disk.
 
 ### 2.8 Components for Windows
 
@@ -586,9 +602,10 @@ minutes, most of it abseil; the five prefixes take 61 MB.
 ## 3. Using it from a project
 
 - **Where:** toolchain-cpp is cloned next to the project (`~/src/toolchain-cpp`
-  beside `~/src/guita`), at the tag of the version the project pins, and installs
-  the components the project lists in its documentation and its CI, on a system
-  with the toolset that builds the compilers (§1.6).
+  beside `~/src/guita`), at the tag of the version the project pins (or, for
+  something merged and not released yet, at a commit of the development branch, until
+  the next tag), and installs the components the project lists in its documentation
+  and its CI, on a system with the toolset that builds the compilers (§1.6).
 - **Presets:** the project's CMake presets name the prefixes from the project's
   parent directory, with no environment variables:
   `${sourceParentDir}/toolchain-cpp/software/gcc-16.2.1/bin/g++`, the same in
@@ -633,8 +650,10 @@ minutes, most of it abseil; the five prefixes take 61 MB.
 `versions.sh` holds the version of every component, the release of the toolset
 the compilers are built from (`GCC_VERSION`, `GCC_SRPM_RELEASE`) and its major
 version (`GCC_TOOLSET`); each one can be overridden from the environment
-(`QT_VERSION=6.12.0 ./install.sh qt`). The repository's own version is in
-`VERSION`, with SemVer read from the point of view of a project:
+(`QT_VERSION=6.12.0 ./install.sh qt`); SQLite's goes with the year of its release and
+its checksum (`SQLITE_YEAR`, `SQLITE_SHA3_256`), which change with it. The
+repository's own version is in `VERSION`, with SemVer read from the point of view of
+a project:
 
 - **MAJOR:** the project must change its presets or scripts, because a component
   or a prefix changes its name (a new GCC or Qt release, a new `gcc-toolset`), or

@@ -34,7 +34,8 @@ Principles that every change must keep:
   - with its signature, against the keyring of its project, or against a key
     pinned by its fingerprint and required in gpgv's `VALIDSIG` (or, for the
     GCC source package, in `rpmkeys --checksig`);
-  - without a signature, with the SHA-256 its server publishes;
+  - without a signature, with the checksum its server publishes (pinned in
+    `versions.sh` if it only publishes the latest version's, as SQLite does);
   - from git, with the tag of the version in the official repository.
 - Installing is idempotent. A component stamps each of its prefixes as its
   last step (`lib/common.sh`): a stamped prefix is never touched again, and an
@@ -150,8 +151,9 @@ Text uses LF.
   - make, m4, bzip2, xz, curl, git, gpg, gpgv, rpm2cpio, cpio, patch,
     CMake ≥ 3.25, Ninja, and python3 with venv;
   - for the components that need them: uv (`qt-wasm`), zlib (`cpp-httplib`),
-    libpq (`libpqxx`), and the X11, xcb and OpenSSL development packages that
-    `docs/toolchain.md` lists for `qt-static` and `libpq-static`.
+    libpq (`libpqxx`), the `openssl` command (`sqlite`), and the X11, xcb and
+    OpenSSL development packages that `docs/toolchain.md` lists for `qt-static`
+    and `libpq-static`.
 - Wine is optional: the check of `gcc-mingw` runs its test program with it.
 - shellcheck need not be installed: `scripts/check-scripts.sh` downloads the
   version it pins when the one in the PATH is another (EL9's EPEL has 0.10.0,
@@ -184,11 +186,12 @@ Text uses LF.
 There is no `main`/`master`. The long-lived, default branch is
 `develop/vX.Y.Z`, which holds the version currently under development.
 Releasing cuts `release/vX.Y.Z` from it and tags `vX.Y.Z`; the projects pin
-those tags. When a new cycle starts, `develop/vX.Y.Z` is created from the
-released tag and becomes the default branch. The version lives as the single
-source of truth in `VERSION` and must match the branch suffix; the CI checks it
-with `scripts/check-version.sh` on `develop/**` and `release/**` pushes and on
-the pull requests toward them.
+those tags, or a commit of `develop/vX.Y.Z` while what they need is not
+released. When a new cycle starts, `develop/vX.Y.Z` is created from the released
+tag and becomes the default branch. The version lives as the single source of
+truth in `VERSION` and must match the branch suffix; the CI checks it with
+`scripts/check-version.sh` on `develop/**` and `release/**` pushes and on the
+pull requests toward them.
 
 Versions follow what a project must do to move to them:
 

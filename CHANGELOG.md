@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `sqlite`: SQLite 3.55.0, its static library and the `sqlite3` command, in
+  `software/sqlite-3.55.0`. CMake's `find_package(SQLite3)` finds it before the
+  system's with that prefix in `CMAKE_PREFIX_PATH`. It is built without zlib or
+  readline, whatever the system has, and with string literals in double quotes
+  disabled (`SQLITE_DQS=0`).
+
 ## [0.3.0] - 2026-12-06
 
 GCC 16.2.1 built from the sources of the system's `gcc-toolset-16` for the x86-64
