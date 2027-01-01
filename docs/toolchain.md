@@ -524,8 +524,9 @@ their version (`software/src/<name>-<version>`), each in its own prefix:
     the mathematical functions and the percentiles), `SQLITE_DQS=0`, so that a
     misspelled column in double quotes is an error and not a string, `fdatasync`
     (`HAVE_FDATASYNC`), which confirms a transaction on disk with one write less than
-    `fsync` (270 transactions per second instead of 192 on the development machine),
-    and the thread-safe time functions;
+    `fsync` once the WAL file is reused (about 750 transactions per second instead of
+    195 on the development machine; while the file grows, 195 with both), and the
+    thread-safe time functions;
   - the command has its own copy of SQLite, with the options `configure` adds to it,
     which the library lacks: `.recover`, for a damaged database, needs one of them;
   - `find_package(SQLite3)` finds it before the system's with its prefix in
