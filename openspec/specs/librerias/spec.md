@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Las librerías y herramientas que usan los proyectos, en las versiones del repositorio: libpqxx, cpp-httplib, protobuf para nativo y para WebAssembly, buf y libpq estática, y para Windows OpenSSL, libpq, libpqxx, cpp-httplib y protobuf.
+Las librerías y herramientas que usan los proyectos, en las versiones del repositorio: libpqxx, cpp-httplib, SQLite, protobuf para nativo y para WebAssembly, buf y libpq estática, y para Windows OpenSSL, libpq, libpqxx, cpp-httplib y protobuf.
 
 ## Requirements
 
@@ -43,6 +43,21 @@ La libpq compartida MUST NOT quedar instalada, para que un proyecto solo pueda e
 #### Scenario: Instalación
 - **WHEN** se instala el componente
 - **THEN** su prefijo tiene `libpq.a` y las librerías que necesita, ninguna `libpq.so`, y `pg_config --version` informa de la versión del fichero de versiones
+
+### Requirement: SQLite
+El componente de SQLite SHALL compilar con el compilador nativo, desde el tarball oficial, la versión de SQLite del fichero de versiones: la librería, estática y PIC, y la orden `sqlite3`. El resultado MUST NOT depender de las librerías opcionales que haya en el sistema, como zlib o readline. La librería compartida MUST NOT quedar instalada.
+
+#### Scenario: Instalación
+- **WHEN** se instala el componente
+- **THEN** su prefijo tiene `libsqlite3.a`, sus cabeceras y `sqlite3`, que informa de la versión del fichero de versiones y solo necesita las bibliotecas de C del sistema
+
+#### Scenario: Tarball alterado
+- **WHEN** el tarball descargado no coincide con la suma que publica sqlite.org
+- **THEN** la instalación falla antes de compilar y nombra el fichero
+
+#### Scenario: Un proyecto con la del sistema instalada
+- **WHEN** un proyecto con el prefijo del componente en `CMAKE_PREFIX_PATH` busca SQLite con CMake, y el sistema tiene también la suya
+- **THEN** encuentra la del componente
 
 ### Requirement: OpenSSL para Windows
 El componente de OpenSSL para Windows SHALL compilar con el compilador cruzado la versión de OpenSSL del fichero de versiones, de su rama LTS, estática, desde el tarball oficial con su firma comprobada contra la clave de firma del proyecto, fijada por su huella.

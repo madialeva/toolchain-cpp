@@ -40,7 +40,7 @@ La orden lleva su propia copia de SQLite, como hace el `configure` oficial, porq
 En la librería y en la orden:
 - **las que pone el `configure` oficial**: modo multihilo (`SQLITE_THREADSAFE=1`), funciones matemáticas y percentiles;
 - **`SQLITE_DQS=0`**, que SQLite recomienda y su orden ya trae: una columna mal escrita entre comillas dobles es un error, y no un texto;
-- **`HAVE_FDATASYNC=1`**: confirma en el disco con `fdatasync`, que da la misma garantía sin escribir además la fecha del fichero. En la máquina de desarrollo son 270 transacciones por segundo en lugar de 192;
+- **`HAVE_FDATASYNC=1`**: confirma en el disco con `fdatasync`, que da la misma garantía sin escribir además la fecha del fichero. En la máquina de desarrollo son unas 750 transacciones por segundo en lugar de 195 cuando el fichero WAL se reutiliza, y 195 con los dos mientras crece;
 - **`HAVE_GMTIME_R=1` y `HAVE_LOCALTIME_R=1`**: las fechas, con las funciones seguras entre hilos.
 
 En la orden, además, las que le pone el `configure` oficial, menos zlib.
